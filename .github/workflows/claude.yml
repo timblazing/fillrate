@@ -112,6 +112,7 @@ jobs:
           env-slug: prod
           secret-name: CLAUDE_CODE_OAUTH_TOKEN
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ env.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: >-
@@ -120,3 +121,12 @@ jobs:
             --permission-mode bypassPermissions
           prompt: |
             Work GitHub issue #${{ needs.pick.outputs.issue }} in this repository. Read it with gh issue view ${{ needs.pick.outputs.issue }} --comments, then use the build skill and follow this repo's AGENTS.md. Open a pull request whose body starts with the Agent and Risk lines AGENTS.md asks for and includes Closes #${{ needs.pick.outputs.issue }}. If the issue is missing a decision only the owner can make, comment on it with your question and stop. Never mention or tag any bot or agent in anything you write to GitHub.
+      # The action hides Claude's output. On failure, print how the run ended (its result message, not the transcript).
+      - name: Show why Claude stopped
+        if: ${{ failure() }}
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          f="${EXECUTION_FILE:-$RUNNER_TEMP/claude-execution-output.json}"
+          if [ ! -f "$f" ]; then echo "No Claude execution file at $f"; exit 0; fi
+          jq -r 'if type == "array" then . else [.] end | map(select(.type == "result")) | last // {} | "subtype: \(.subtype), turns: \(.num_turns)\n\(.result // .errors // "no result text")"' "$f" | tee -a "$GITHUB_STEP_SUMMARY"
