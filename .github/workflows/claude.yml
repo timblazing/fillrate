@@ -62,6 +62,7 @@ jobs:
               var open = (issues || []).filter(function (issue) {
                 var labels = names(issue);
                 if (labels.indexOf("agent-ready") < 0 || labels.indexOf("no-nightly") >= 0) return false;
+                if (issue.issueDependenciesSummary && issue.issueDependenciesSummary.blockedBy > 0) return false;
                 if (issue.linkedBranches && issue.linkedBranches.totalCount > 0) return false;
                 if (issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes.length > 0) return false;
                 return !(prs || []).some(closes(issue.number));
@@ -70,7 +71,7 @@ jobs:
               return open.length ? open[0] : null;
             }
             const repo = context.repo;
-            const data = await github.graphql('query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issues(first: 100, states: OPEN, labels: ["agent-ready"], orderBy: {field: CREATED_AT, direction: ASC}) { nodes { number title createdAt labels(first: 30) { nodes { name } } linkedBranches(first: 1) { totalCount } closedByPullRequestsReferences(first: 1, includeClosedPrs: false) { nodes { number } } } } } }', { owner: repo.owner, name: repo.repo });
+            const data = await github.graphql('query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { issues(first: 100, states: OPEN, labels: ["agent-ready"], orderBy: {field: CREATED_AT, direction: ASC}) { nodes { number title createdAt labels(first: 30) { nodes { name } } issueDependenciesSummary { blockedBy } linkedBranches(first: 1) { totalCount } closedByPullRequestsReferences(first: 1, includeClosedPrs: false) { nodes { number } } } } } }', { owner: repo.owner, name: repo.repo });
             const prs = await github.paginate(github.rest.pulls.list, { owner: repo.owner, repo: repo.repo, state: 'open', per_page: 100 });
             const issue = pickNightlyIssue(data.repository.issues.nodes, prs.map((p) => ({ body: p.body, headRefName: p.head.ref })));
             core.setOutput('issue', issue ? String(issue.number) : '');
