@@ -81,6 +81,8 @@ docs/
 
 ## Pull requests
 
+- Include `## Before/after` only for frontend work with embedded screenshots. Its body contains only screenshots. Otherwise omit the section.
+
 This repo is a proj project. proj reads the first two lines of every PR body and, depending on the project's auto-merge mode (Off, Low-stakes only or Always, set in proj), may merge the PR on its own.
 
 - Start every PR body with exactly these two lines, plain text, nothing before them:
