@@ -90,3 +90,11 @@ This repo is a proj project. proj reads the first two lines of every PR body and
   Harness is Claude Code or Codex, orchestrator is T3 Code, GitHub Actions or Terminal, and model is the public model name. Write `unknown` for any field you don't know. This applies to PR text written by T3 Code's Create PR button too.
 - `Risk: low` touches no protected path and is easy to revert. `medium` touches no protected path but isn't trivially revertible (data shape, behavior users rely on, a wide refactor). `high` touches CI or deploy workflows, auth, migrations or secrets, or could lose data or break production. When unsure, pick the higher level: Low-stakes only merges `Risk: low` PRs without the owner, so rate honestly.
 - Before handing a PR back, ask proj whether it will merge it (MCP tool `pull_merge_outlook`, when it's available). If it will, say so instead of asking the owner to merge. The `no-automerge` label keeps any PR for the owner.
+
+## Code review: off
+
+The owner turned code review off for this repo in proj: it's a small or experimental project. This overrides the review steps in the shared skills (`build`, `full-send`, `full-stop`, `babysit-pr`).
+
+- Don't run `cross-review`, `/code-review`, Greptile or any review subagent, and don't request reviews from bots.
+- Don't wait for review bots. Once the PR is open, wait only for CI, then merge (full send) or hand it back.
+- Still prove the change: run the repo's checks before you push.
