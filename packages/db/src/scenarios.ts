@@ -47,9 +47,10 @@ export function validateMetadata(input: ScenarioMetadata) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.planningDate) || new Date(input.planningDate).toISOString().slice(0, 10) !== input.planningDate || !input.browserId || input.browserId.length > 200) throw new Error("invalid_metadata");
   return input;
 }
-/** One owner's scenarios at their latest revision (bundled examples are never listed). */
+/** One owner's scenarios at their latest revision (bundled examples are never listed), with the branches deleting it would also remove. */
 export function scenarioList(store: Store, ownerId = OPERATOR) {
-  return store.sqlite.prepare(`SELECT s.id, s.name, v.id AS versionId, v.revision, v.author, v.createdAt, json_extract(v.document,'$.document.depot.label') AS depotLabel, (SELECT COUNT(*) FROM json_each(v.document,'$.document.orders')) AS orderCount, (SELECT parentVersionId FROM scenario_versions WHERE scenarioId=s.id AND revision=1) AS branchedFrom FROM scenarios s JOIN scenario_versions v ON v.scenarioId=s.id WHERE s.ownerId=? AND v.revision=(SELECT MAX(revision) FROM scenario_versions WHERE scenarioId=s.id) ORDER BY v.createdAt DESC LIMIT 100`).all(ownerId);
+  const rows = store.sqlite.prepare(`SELECT s.id, s.name, v.id AS versionId, v.revision, v.author, v.createdAt, json_extract(v.document,'$.document.depot.label') AS depotLabel, (SELECT COUNT(*) FROM json_each(v.document,'$.document.orders')) AS orderCount, (SELECT parentVersionId FROM scenario_versions WHERE scenarioId=s.id AND revision=1) AS branchedFrom FROM scenarios s JOIN scenario_versions v ON v.scenarioId=s.id WHERE s.ownerId=? AND v.revision=(SELECT MAX(revision) FROM scenario_versions WHERE scenarioId=s.id) ORDER BY v.createdAt DESC LIMIT 100`).all(ownerId) as { id: string; name: string; versionId: string; revision: number; author: string; createdAt: number; depotLabel: string | null; branchedFrom: string | null; orderCount: number }[];
+  return rows.map(row => ({ ...row, branches: store.withBranches([row.id]).filter(b => b.id !== row.id) }));
 }
 /** A version of one owner's scenario; another owner's scenario reads as missing. */
 export function scenarioVersion(store: Store, scenarioId: string, versionId?: string, ownerId = OPERATOR) {

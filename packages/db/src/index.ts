@@ -149,6 +149,13 @@ export class Store {
     if (row.ownerId !== EXAMPLES_OWNER && row.ownerId !== ownerId) throw new Error("version_not_found");
   }
 
+  /** These scenarios and every branch made from them, directly or through another branch. */
+  withBranches(scenarioIds: string[]) {
+    return this.sqlite.prepare(`WITH RECURSIVE family(id) AS (SELECT id FROM scenarios WHERE id IN (${scenarioIds.map(() => "?").join(",")})
+      UNION SELECT v2.scenarioId FROM scenario_versions v2 JOIN scenario_versions v1 ON v2.parentVersionId=v1.id JOIN family f ON f.id=v1.scenarioId)
+      SELECT s.id, s.name FROM family JOIN scenarios s ON s.id=family.id`).all(...scenarioIds) as { id: string; name: string }[];
+  }
+
   /**
    * Deletes scenarios with every version, branch made from them, run, sweep, geocoding job, cache entry and
    * saved request, then content no longer referenced. Refused while any affected run or job is unfinished.
@@ -156,10 +163,7 @@ export class Store {
   deleteScenarios(scenarioIds: string[]) {
     return this.sqlite.transaction(() => {
       if (!scenarioIds.length) return { scenarios: 0, runs: 0 };
-      const seed = scenarioIds.map(() => "?").join(",");
-      const scenarios = (this.sqlite.prepare(`WITH RECURSIVE doomed(id) AS (SELECT id FROM scenarios WHERE id IN (${seed})
-        UNION SELECT v2.scenarioId FROM scenario_versions v2 JOIN scenario_versions v1 ON v2.parentVersionId=v1.id JOIN doomed d ON d.id=v1.scenarioId)
-        SELECT id FROM doomed`).all(...scenarioIds) as { id: string }[]).map(r => r.id);
+      const scenarios = this.withBranches(scenarioIds).map(r => r.id);
       const list = (rows: { id: string }[]) => rows.map(r => r.id);
       const marks = (n: unknown[]) => n.map(() => "?").join(",") || "NULL";
       const versions = list(this.sqlite.prepare(`SELECT id FROM scenario_versions WHERE scenarioId IN (${marks(scenarios)})`).all(...scenarios) as { id: string }[]);
