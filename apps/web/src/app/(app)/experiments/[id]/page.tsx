@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 
+import { CrumbName } from "@/components/app/app-shell"
 import { Page } from "@/components/app/page"
 import { initializeDatabase } from "@/lib/server/database"
 import { assertExperimentRead, experimentDetail, isImportedVersion } from "@/lib/server/experiments"
@@ -8,7 +9,10 @@ import { ApiError } from "@/lib/server/runs"
 import { ExperimentView } from "../experiment-view"
 
 export const dynamic = "force-dynamic"
-export const metadata = { title: "Sweep · Fillrate" }
+
+export async function generateMetadata({ params }: PageProps<"/experiments/[id]">) {
+  return { title: `${initializeDatabase().experiment((await params).id)?.name ?? "Sweep"} · Fillrate` }
+}
 
 export default async function ExperimentPage({ params }: PageProps<"/experiments/[id]">) {
   const { id } = await params
@@ -24,6 +28,7 @@ export default async function ExperimentPage({ params }: PageProps<"/experiments
   const imported = isImportedVersion(store, experiment.versionId)
   return (
     <Page>
+      <CrumbName>{experiment.name}</CrumbName>
       <ExperimentView initial={experimentDetail(store, id)} imported={imported} />
     </Page>
   )

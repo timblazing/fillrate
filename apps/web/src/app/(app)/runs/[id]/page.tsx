@@ -1,15 +1,19 @@
 import type { RunSettings } from "@fillrate/contracts"
 import { notFound, redirect } from "next/navigation"
 
+import { CrumbName } from "@/components/app/app-shell"
 import { Page } from "@/components/app/page"
 import { initializeDatabase } from "@/lib/server/database"
 import { assertRunRead, OWNER } from "@/lib/server/access"
-import { ApiError, EXAMPLES, exampleForVersion, runDetail } from "@/lib/server/runs"
+import { ApiError, EXAMPLES, exampleForVersion, runDetail, runScenario } from "@/lib/server/runs"
 
 import { RunView, type Rerun } from "../run-view"
 
 export const dynamic = "force-dynamic"
-export const metadata = { title: "Run · Fillrate" }
+
+export async function generateMetadata({ params }: PageProps<"/runs/[id]">) {
+  return { title: `${runScenario(initializeDatabase(), (await params).id)?.name ?? "Run"} · Fillrate` }
+}
 
 // Overrides `/api/v1/runs` accepts; a rerun of an example sends back only those that differ from the example.
 const OVERRIDABLE = ["k", "kmeans_seed", "solver_seed", "inventory_percent", "allocation_strategy", "fulfillment_policy"] as const
@@ -31,14 +35,15 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
   let detail
   let rerun: Rerun | null = null
   let scenarioHref: string | null = null
+  let scenario
   try {
     const store = initializeDatabase()
     const view = assertRunRead(store, id)
     detail = runDetail(store, id)
     rerun = detail.kind === "pipeline" ? rerunFor(store, view.versionId, detail.settings) : null
     // Recovery: a saved scenario version opens in the workbench with this run's settings.
-    const source = detail.kind === "pipeline" ? store.versionScenario(view.versionId) : null
-    if (source && source.ownerId === OWNER) scenarioHref = `/scenarios?scenario=${source.scenarioId}&version=${view.versionId}&run=${id}`
+    scenario = store.versionScenario(view.versionId)!
+    if (scenario.ownerId === OWNER) scenarioHref = `/scenarios?scenario=${scenario.scenarioId}&version=${view.versionId}&run=${id}`
   } catch (error) {
     if (error instanceof ApiError && [403, 404].includes(error.status)) notFound()
     throw error
@@ -47,7 +52,8 @@ export default async function RunPage({ params }: PageProps<"/runs/[id]">) {
   if (detail.kind === "explorer") redirect(`/explore/${id}`)
   return (
     <Page>
-      <RunView initial={detail} rerun={rerun} scenarioHref={scenarioHref} />
+      <CrumbName>{scenario.name}</CrumbName>
+      <RunView initial={detail} scenario={scenario} rerun={rerun} scenarioHref={scenarioHref} />
     </Page>
   )
 }

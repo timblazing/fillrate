@@ -42,6 +42,8 @@ function delta(k: MetricKey, value: number, best: number): string | null {
   const body = k === "planned_cents" ? formatMoney(a, { compact: true }) : k === "trucks" ? formatCount(a) : k === "utilization" || k === "min_fill" ? `${(a * 100).toFixed(1)} pts` : formatMiles(a / MI)
   return `${sign}${body}`
 }
+/** Short names for the varied settings; any other setting shows its own name. */
+const AXIS: Record<string, string> = { kmeans_seed: "cluster seed", solver_seed: "solver seed", inventory_percent: "stock %", travel_circuity: "miles ×" }
 const COLUMNS: MetricKey[] = ["planned_cents", "trucks", "utilization", "min_fill", "mean_centroid_m", "max_diameter_m", "loaded_distance_m"]
 
 export function ExperimentView({ initial, imported }: { initial: ExperimentDetail; imported: boolean }) {
@@ -65,7 +67,6 @@ export function ExperimentView({ initial, imported }: { initial: ExperimentDetai
           <ArrowLeft />
         </Button>
         <PageTitle>{detail.name}</PageTitle>
-        <span className="text-muted-foreground font-mono text-xs">{detail.id.slice(0, 8)}</span>
         <span className="text-muted-foreground text-xs tabular-nums">{finished} of {detail.runs.length} runs finished</span>
         <div className="ml-auto flex gap-2">
           {(["json", "csv"] as const).map((f) => (
@@ -140,12 +141,11 @@ function RunRow({ r, best }: { r: Row; best: Row | null }) {
       <TableCell>
         <div className="flex items-center gap-2">
           <JobStatusDot state={asRunStatus(r.status)} />
-          <Link href={`/runs/${r.id}`} className="font-mono text-xs underline-offset-4 hover:underline">{r.id.slice(0, 8)}</Link>
+          <Link href={`/runs/${r.id}`} className="text-sm underline-offset-4 hover:underline">{Object.entries(r.varied).map(([k, v]) => `${AXIS[k] ?? k} ${v}`).join(" · ") || "Base settings"}</Link>
           {r.validity === "invalid" && <Badge variant="error" size="sm">invalid</Badge>}
         </div>
         {(r.status === "failed" || r.status === "cancelled") && <p className="text-muted-foreground mt-0.5 pl-4 text-[11px]">{r.status === "failed" ? "Failed" : "Cancelled"}: open the run for the cause and Run again.</p>}
         <div className="mt-0.5 flex flex-wrap gap-1 pl-4 font-mono text-[10px]">
-          {Object.entries(r.varied).map(([k, v]) => <span key={k} className="bg-muted rounded px-1 py-px">{k} {String(v)}</span>)}
           {r.changed.map((c) => <span key={c} className="border-warning/60 text-warning-foreground rounded border border-dashed px-1 py-px">{c} · changed assumption</span>)}
         </div>
       </TableCell>

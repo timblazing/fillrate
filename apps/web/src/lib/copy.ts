@@ -4,7 +4,9 @@
 
 import type { RunSummary } from "@fillrate/contracts"
 
-import { plural } from "./units"
+import { runDefaults } from "./run-defaults"
+import { METERS_PER_MILE } from "./shipment-sheet"
+import { formatFeet, formatMiles, plural } from "./units"
 
 /** One truck with its stops and order lines. The vehicle keeps its name ("trailer fill", "53 ft trailer"). */
 export const SHIPMENT = "Shipment"
@@ -105,4 +107,37 @@ export function allocationSettingsLabel(s: AllocationSettings) {
   const strategy = s.allocation_strategy ?? "order_date_then_value"
   const label = (allocationStrategyLabel as Record<string, string>)[strategy] ?? `${strategy} (no longer supported)`
   return `${label} · ${fulfillmentPolicyLabel[s.fulfillment_policy ?? "piece"]}`
+}
+
+// ---- Runs ----------------------------------------------------------------------------------------------
+
+/** Actionable copy for a failed run's code; `fixFirst` means rerunning the same input fails the same way. */
+export function failureCopy(code: string): { title: string; next: string; fixFirst: boolean } {
+  if (code === "preflight_blocked")
+    return { title: "Blocked by preflight checks", next: "Open the scenario to fix or exclude the flagged stops, or change the check to a warning, then run again. Running the same version again is blocked the same way.", fixFirst: true }
+  if (code === "interrupted")
+    return { title: "Interrupted by a restart", next: "The server restarted while this run was in progress. Run again to start it over.", fixFirst: false }
+  if (code === "optimizer_unavailable")
+    return { title: "Optimizer not running", next: "Start the optimizer service (bun run optimizer), then run again.", fixFirst: false }
+  if (code === "run_wall_limit")
+    return { title: "Stopped at the run time limit", next: "Lower the solve time per cluster or split the work into more clusters, then run again.", fixFirst: true }
+  return { title: "Run failed", next: "Run again to retry with the same version and settings. If it fails the same way, the input or settings need to change.", fixFirst: false }
+}
+
+/** One line that tells a run from its neighbours: how stops were grouped, then only the settings changed from the defaults. */
+export function runSettingsLine(s: RunSummary["settings"]) {
+  const strategy = s.cluster_strategy ?? "kmeans"
+  const seeds = [s.kmeans_seed ? `cluster seed ${s.kmeans_seed}` : "", s.solver_seed ? `solver seed ${s.solver_seed}` : ""]
+  return [
+    strategy === "h3" ? `H3 cells, resolution ${s.h3_resolution}` : strategy === "none" ? "No clusters" : s.k ? plural(s.k, "cluster") : "Automatic clusters",
+    s.inventory_percent !== 100 && `${s.inventory_percent}% of stock`,
+    s.trailer_capacity !== runDefaults.trailer_capacity && `${formatFeet(s.trailer_capacity, 0)} trailer`,
+    s.max_leg_m !== runDefaults.max_leg_m && `${formatMiles(s.max_leg_m / METERS_PER_MILE)} per drive`,
+    s.travel_circuity !== runDefaults.travel_circuity && `miles × ${s.travel_circuity}`,
+    (s.allocation_strategy ?? runDefaults.allocation_strategy) !== runDefaults.allocation_strategy && allocationStrategyLabel[s.allocation_strategy!],
+    s.fulfillment_policy === "whole_order" && fulfillmentPolicyLabel.whole_order,
+    s.objective === "cost" ? "Lowest cost" : s.objective === "weighted_distance" ? (s.weighted_truck_penalty_m ? `Fewest miles, each truck counts as ${formatMiles(s.weighted_truck_penalty_m / METERS_PER_MILE)}` : "Fewest miles") : "",
+    s.excluded_line_ids?.length ? `${plural(s.excluded_line_ids.length, "line")} excluded` : "",
+    ...seeds,
+  ].filter(Boolean).join(" · ")
 }

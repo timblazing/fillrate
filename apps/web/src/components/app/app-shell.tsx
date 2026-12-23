@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { type CSSProperties, Fragment, type ReactNode } from "react"
+import { createContext, type CSSProperties, Fragment, type ReactNode, useContext, useEffect, useState } from "react"
 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
@@ -12,10 +12,21 @@ import { AppSidebar } from "./app-sidebar"
 
 type Crumb = { label: string; href?: string }
 
-const short = (id: string) => id.slice(0, 8)
+const NameContext = createContext<(name: { pathname: string; label: string } | null) => void>(() => {})
+
+/** Names the run or sweep a page shows in the breadcrumb, which otherwise only knows its ID. Renders nothing. */
+export function CrumbName({ children }: { children: string }) {
+  const setName = useContext(NameContext)
+  const pathname = usePathname()
+  useEffect(() => {
+    setName({ pathname, label: children })
+    return () => setName(null)
+  }, [setName, pathname, children])
+  return null
+}
 
 /** Breadcrumb trail for the current route; the sidebar carries the brand, so the header only locates the page. */
-export function crumbsFor(pathname: string): Crumb[] {
+export function crumbsFor(pathname: string, name?: string): Crumb[] {
   const [section, id, sub] = pathname.split("/").filter(Boolean)
   switch (section) {
     case "scenarios":
@@ -24,12 +35,12 @@ export function crumbsFor(pathname: string): Crumb[] {
       if (!id) return [{ label: "Runs" }]
       return [
         { label: "Runs", href: "/runs" },
-        ...(sub === "sheet" ? [{ label: `Run ${short(id)}`, href: `/runs/${id}` }, { label: "Shipment sheets" }] : [{ label: `Run ${short(id)}` }]),
+        ...(sub === "sheet" ? [{ label: name ?? "Run", href: `/runs/${id}` }, { label: "Shipment sheets" }] : [{ label: name ?? "Run" }]),
       ]
     case "explore":
       return [{ label: "Runs", href: "/runs" }, { label: "k explorer" }]
     case "experiments":
-      return id ? [{ label: "Experiments", href: "/experiments" }, { label: `Sweep ${short(id)}` }] : [{ label: "Experiments" }]
+      return id ? [{ label: "Experiments", href: "/experiments" }, { label: name ?? "Sweep" }] : [{ label: "Experiments" }]
     default:
       return []
   }
@@ -41,7 +52,9 @@ export function crumbsFor(pathname: string): Crumb[] {
  * The content column is a div, not SidebarInset's <main>, because each page supplies its own <main>.
  */
 export function AppShell({ defaultOpen = true, children }: { defaultOpen?: boolean; children: ReactNode }) {
-  const crumbs = crumbsFor(usePathname())
+  const pathname = usePathname()
+  const [name, setName] = useState<{ pathname: string; label: string } | null>(null)
+  const crumbs = crumbsFor(pathname, name?.pathname === pathname ? name.label : undefined)
   return (
     <SidebarProvider defaultOpen={defaultOpen} style={{ "--sidebar-width": "14rem" } as CSSProperties} className="print:block print:min-h-0 print:bg-transparent print:[&>[data-slot=sidebar]]:hidden">
       <AppSidebar />
@@ -55,11 +68,11 @@ export function AppShell({ defaultOpen = true, children }: { defaultOpen?: boole
           <Breadcrumb className="min-w-0">
             <BreadcrumbList className="flex-nowrap">
               {crumbs.map((crumb, i) => (
-                <Fragment key={crumb.label}>
+                <Fragment key={i}>
                   {i > 0 && <BreadcrumbSeparator className="hidden md:block" />}
-                  <BreadcrumbItem className={i < crumbs.length - 1 ? "hidden md:inline-flex" : "min-w-0"}>
+                  <BreadcrumbItem className={i < crumbs.length - 1 ? "hidden min-w-0 md:inline-flex" : "min-w-0"}>
                     {crumb.href ? (
-                      <BreadcrumbLink render={<Link href={crumb.href} />}>{crumb.label}</BreadcrumbLink>
+                      <BreadcrumbLink className="truncate" render={<Link href={crumb.href} />}>{crumb.label}</BreadcrumbLink>
                     ) : (
                       <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
                     )}
@@ -69,7 +82,7 @@ export function AppShell({ defaultOpen = true, children }: { defaultOpen?: boole
             </BreadcrumbList>
           </Breadcrumb>
         </header>
-        {children}
+        <NameContext value={setName}>{children}</NameContext>
       </div>
     </SidebarProvider>
   )

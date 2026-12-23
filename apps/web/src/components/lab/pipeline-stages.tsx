@@ -1,42 +1,40 @@
 "use client"
 
 import { ChevronRight } from "lucide-react"
-import { useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 
 import { cn } from "@/lib/utils"
 
 const STEPS_PREF = "fillrate.steps.collapsed"
-const STEPS_EVENT = "fillrate:steps-pref"
 
 function subscribeSteps(onChange: () => void) {
   window.addEventListener("storage", onChange)
-  window.addEventListener(STEPS_EVENT, onChange)
-  return () => {
-    window.removeEventListener("storage", onChange)
-    window.removeEventListener(STEPS_EVENT, onChange)
-  }
+  return () => window.removeEventListener("storage", onChange)
 }
 
 function stepsCollapsed() {
   try {
-    return localStorage.getItem(STEPS_PREF) === "1"
+    return localStorage.getItem(STEPS_PREF) !== "0"
   } catch {
-    return false
+    return true
   }
 }
 
 /**
- * The "Steps" section (design review `run.stages`): expanded by default during and after a run. Collapsing is a
- * per-browser preference remembered in localStorage; it never hides a failed step.
+ * The "Steps" section (design review `run.stages`): collapsed by default so the results come first. Opening it is a
+ * per-browser preference remembered in localStorage.
  */
 export function StepsPanel({ children, actions, className }: { children: React.ReactNode; actions?: React.ReactNode; className?: string }) {
-  // Server render and first paint are expanded; a remembered "collapsed" applies after hydration.
-  const open = !useSyncExternalStore(subscribeSteps, stepsCollapsed, () => false)
+  // Server render and first paint are collapsed; a remembered "open" applies after hydration.
+  const remembered = !useSyncExternalStore(subscribeSteps, stepsCollapsed, () => true)
+  // Kept in the page too, so the section still opens when the browser blocks storage.
+  const [chosen, setChosen] = useState<boolean | null>(null)
+  const open = chosen ?? remembered
   const toggle = () => {
+    setChosen(!open)
     try {
       localStorage.setItem(STEPS_PREF, open ? "1" : "0")
     } catch {}
-    window.dispatchEvent(new Event(STEPS_EVENT))
   }
   return (
     <section className={cn("space-y-2", className)}>

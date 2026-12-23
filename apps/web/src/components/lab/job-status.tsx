@@ -1,5 +1,7 @@
 import { Ban, Check, CircleDashed, Loader, TriangleAlert, Unplug } from "lucide-react"
 
+import type { RunSummary } from "@fillrate/contracts"
+
 import { cn } from "@/lib/utils"
 
 import { RUN_STATUSES, type RunStatus } from "@fillrate/db/status"
@@ -18,8 +20,19 @@ const states: Record<JobState, { label: string; icon: typeof Check; className: s
 
 export const jobStates = RUN_STATUSES
 
-export function JobStatusBadge({ state, className }: { state: JobState; className?: string }) {
-  const { label, icon: Icon, className: tone } = states[state]
+type Outcome = Pick<RunSummary, "validity" | "coverage"> | null | undefined
+
+/** How a finished plan turned out; "Succeeded" alone would hide a plan that is partial or failed validation. */
+function outcomeState(outcome: Outcome): (typeof states)[JobState] | null {
+  if (!outcome) return null
+  if (outcome.validity === "invalid") return { ...states.failed, label: "Invalid plan" }
+  if (outcome.coverage === "partial") return { label: "Partial", icon: TriangleAlert, className: states.interrupted.className }
+  if (outcome.coverage === "empty") return { label: "Nothing to ship", icon: CircleDashed, className: states.queued.className }
+  return { ...states.succeeded, label: "Complete" }
+}
+
+export function JobStatusBadge({ state, outcome, className }: { state: JobState; outcome?: Outcome; className?: string }) {
+  const { label, icon: Icon, className: tone } = outcomeState(outcome) ?? states[state]
   return (
     <span
       data-state={state}

@@ -70,8 +70,8 @@ export function SheetView({
           </Button>
           <div className="min-w-0">
             <h1 className="text-sm font-semibold">{shipment ? "Shipment sheet" : `Shipment sheets · ${total}`}</h1>
-            <p className="text-muted-foreground font-mono text-xs">
-              Run {runId.slice(0, 8)}
+            <p className="text-muted-foreground text-xs">
+              {scenario}
               {unshipped && unshipped.length > 0 && (
                 <>
                   {" · "}

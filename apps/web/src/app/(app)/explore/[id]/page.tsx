@@ -4,12 +4,16 @@ import { Page } from "@/components/app/page"
 import { initializeDatabase } from "@/lib/server/database"
 import { isImportedVersion } from "@/lib/server/experiments"
 import { assertRunRead } from "@/lib/server/access"
-import { ApiError, exampleForVersion, runDetail } from "@/lib/server/runs"
+import { ApiError, exampleForVersion, runDetail, runScenario } from "@/lib/server/runs"
 
 import { ExplorerView } from "../explorer-view"
 
 export const dynamic = "force-dynamic"
-export const metadata = { title: "k explorer · Fillrate" }
+
+export async function generateMetadata({ params }: PageProps<"/explore/[id]">) {
+  const scenario = runScenario(initializeDatabase(), (await params).id)
+  return { title: `k explorer${scenario ? ` · ${scenario.name}` : ""} · Fillrate` }
+}
 
 export default async function ExplorePage({ params }: PageProps<"/explore/[id]">) {
   const { id } = await params
@@ -27,7 +31,7 @@ export default async function ExplorePage({ params }: PageProps<"/explore/[id]">
   const imported = isImportedVersion(store, versionId)
   return (
     <Page>
-      <ExplorerView initial={detail} imported={imported} example={imported ? null : exampleForVersion(store, versionId)} />
+      <ExplorerView initial={detail} scenario={store.versionScenario(versionId)!.name} imported={imported} example={imported ? null : exampleForVersion(store, versionId)} />
     </Page>
   )
 }
