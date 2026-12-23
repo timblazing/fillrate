@@ -6,6 +6,7 @@ import { changedAssumptions, compareRuns, DEFAULT_COMPARISON, expandSweep, METRI
 import { preflightChecks } from "@fillrate/db/preflight";
 import { validateScenario } from "@fillrate/db/scenarios";
 import { settingsMessage } from "@/lib/run-defaults";
+import { csvCell } from "../csv";
 import { assertOwnVersion, assertVersionRead, OWNER } from "./access";
 import { solver } from "./database";
 import { ApiError, exampleForVersion, exampleSettings, exampleVersion, launchRun, maxSweepRuns, parseExample, runSummary, type Example } from "./runs";
@@ -184,7 +185,7 @@ export function experimentCsv(detail: ExperimentDetail) {
   const keys = Object.keys(METRICS) as (keyof typeof METRICS)[];
   const header = ["# Fillrate sweep comparison. Shipments = trucks; ranking order: " + detail.comparison.order.join(" > ") + "; Pareto vector: " + detail.comparison.vector.map(k => `${k} (${METRICS[k].direction})`).join(", "),
     ["run_id", "position", "status", "varied", "changed_assumptions", "label", "rank", "non_dominated", "eligible", "reason", ...keys].join(",")];
-  const cell = (v: unknown) => { const s = v === null || v === undefined ? "" : typeof v === "object" ? canonical(v) : String(v); return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
+  const cell = (v: unknown) => csvCell(typeof v === "object" && v !== null ? canonical(v) : (v as string | number | boolean | null | undefined));
   return [...header, ...detail.runs.map(r => [r.id, r.position, r.status, r.varied, r.changed.join("; "), r.label, r.rank, r.non_dominated, r.eligible, r.reason, ...keys.map(k => r.metrics?.[k] ?? null)].map(cell).join(","))].join("\n") + "\n";
 }
 

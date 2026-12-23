@@ -499,7 +499,7 @@ export function ScenarioWorkbench() {
               </Field>
             </div>
             <p className="text-muted-foreground text-xs">
-              Trucks start here. Editing it saves as a new version; road matrices recorded for the old depot become stale.
+              Trucks start here. Editing it saves as a new version.
             </p>
           </div>
           {review && <DataReviewPanel review={review} />}

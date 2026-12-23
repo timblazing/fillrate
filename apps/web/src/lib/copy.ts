@@ -17,8 +17,8 @@ export const UNSHIPPED = "Unshipped"
 /** PyVRP's pickup-and-delivery "shipments" (§3, M6), renamed so they never clash with ours. */
 export const PICKUP_DELIVERY = "pickup-delivery pairs"
 
-/** The 500-mile rule, said the same way everywhere (item 15). */
-export const legRule = (miles = 500) => `No single drive over ${miles} mi, including depot → first stop.`
+/** The maximum-leg rule, said the same way everywhere (item 15). `max` is the formatted run setting. */
+export const legRule = (max: string) => `No single drive over ${max}, including depot → first stop.`
 
 /** Header note for exports, which keep internal names. */
 export const EXPORT_NOTE = "Internal names: load/truck = Shipment in the app; unplanned = Unshipped."
@@ -50,8 +50,8 @@ export const reasonGroup: Record<Reason, UnshippedGroup> = {
 
 /** The four groups he recognised, in his order; "Other" appears only when present. */
 export const unshippedGroups: { id: UnshippedGroup; label: string; hint: string }[] = [
-  { id: "no-stock", label: "No stock", hint: "Earlier-dated or higher-value lines took the available pieces." },
-  { id: "leg-limit", label: "Beyond the 500 mi leg limit", hint: "No route reaches the stop without a single drive over 500 mi." },
+  { id: "no-stock", label: "No stock", hint: "Other lines took the available pieces, or there were none." },
+  { id: "leg-limit", label: "Beyond the leg limit", hint: "No route reaches the stop without a single drive over the run's maximum leg." },
   { id: "did-not-fit", label: "Did not fit on a truck", hint: "A piece is longer than one trailer." },
   { id: "address", label: "Bad or missing address data", hint: "No usable coordinates, or excluded before the run." },
   { id: "other", label: "Other", hint: "Validation failure or solver budget; not proof the stop is impossible." },
@@ -59,8 +59,8 @@ export const unshippedGroups: { id: UnshippedGroup; label: string; hint: string 
 
 export const reasonLabel: Record<Reason, string> = {
   stock_shortage: "No stock",
-  unreachable: "Beyond 500 mi leg limit",
-  unreachable_in_partition: "Beyond 500 mi leg limit in its cluster",
+  unreachable: "Beyond the leg limit",
+  unreachable_in_partition: "Beyond the leg limit in its cluster",
   oversize_piece: "Piece longer than a trailer",
   excluded_unresolved_coordinates: "No coordinates",
   excluded_by_user: "Excluded by you",
@@ -75,9 +75,9 @@ export type PreflightCheck = NonNullable<RunSummary["preflight"]>[number]["check
 
 export const preflightChecks: Record<PreflightCheck, { title: string; blocking: boolean }> = {
   missing_coordinates: { title: "Addresses with no coordinates", blocking: true },
-  far_from_depot: { title: "Stops no route reaches within 500 mi per drive", blocking: true },
+  far_from_depot: { title: "Stops no route reaches within the leg limit", blocking: true },
   oversize_stop: { title: "A stop larger than one trailer (split across shipments)", blocking: false },
-  far_via_stop: { title: "Over 500 mi from the depot, reached through another stop", blocking: false },
+  far_via_stop: { title: "Beyond the leg limit from the depot, reached through another stop", blocking: false },
   approximate_coordinates: { title: "Placed by ZIP code only", blocking: false },
   window_empty: { title: "A time window that ends before it opens", blocking: true },
   window_unreachable: { title: "A time window or horizon no route can meet", blocking: true },
