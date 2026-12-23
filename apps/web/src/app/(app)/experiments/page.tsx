@@ -1,7 +1,7 @@
 import Link from "next/link"
 
+import { EmptyNote, Tile } from "@/components/app/blocks"
 import { Page, PageHeader } from "@/components/app/page"
-import { Button } from "@/components/ui/button"
 import { ExampleSwitch } from "@/components/lab/example-switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { initializeDatabase } from "@/lib/server/database"
@@ -30,18 +30,15 @@ export default async function ExperimentsPage({ searchParams }: PageProps<"/expe
             under the same assumptions.
           </>
         }
-        actions={<Button variant="outline" size="sm" render={<Link href={`/runs?example=${example.id}`} />}>Pipeline runs</Button>}
       >
         <ExampleSwitch examples={Object.values(EXAMPLES).map(exampleInfo)} current={example.id} href={(id) => `/experiments?example=${id}`} />
         {example.id === "m1" && <p className="text-warning-foreground text-sm">The small example always leaves one stop unreachable, so its plans are partial and never ranked. Use the 2,000-order example to see Best option, 2nd best and 3rd.</p>}
-        <SweepBuilder key={example.id} example={example.id} initialK={startK} limit={maxSweepRuns()} />
       </PageHeader>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">Recent sweeps</h2>
+      <SweepBuilder key={example.id} example={example.id} initialK={startK} limit={maxSweepRuns()} />
+      <Tile title="Recent sweeps">
         {experiments.length === 0 ? (
-          <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">No sweeps yet.</p>
+          <EmptyNote>No sweeps yet.</EmptyNote>
         ) : (
-          <div className="overflow-hidden rounded-xl border">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -63,9 +60,8 @@ export default async function ExperimentsPage({ searchParams }: PageProps<"/expe
                 ))}
               </TableBody>
             </Table>
-          </div>
         )}
-      </section>
+      </Tile>
     </Page>
   )
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Card, CardDescription, CardHeader, CardPanel, CardTitle } from "@/components/ui/card"
+import { Tile } from "@/components/app/blocks"
 import { Field as FieldRoot, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -49,7 +49,7 @@ export function Pick<T extends string>({
   )
 }
 
-/** A titled Card section; the heading stays an h2. */
+/** A titled tile whose description opens its body. */
 export function Section({
   title,
   description,
@@ -64,16 +64,10 @@ export function Section({
   className?: string
 }) {
   return (
-    <Card className={className}>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <CardTitle render={<h2 />}>{title}</CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
-        </div>
-        {action}
-      </CardHeader>
-      <CardPanel className="flex flex-col items-start gap-4 [&>*:not(button)]:self-stretch">{children}</CardPanel>
-    </Card>
+    <Tile title={title} actions={action} className={className} bodyClassName="items-start gap-4 p-4 [&>*:not(button)]:self-stretch">
+      {description && <div className="text-muted-foreground text-sm text-pretty">{description}</div>}
+      {children}
+    </Tile>
   )
 }
 

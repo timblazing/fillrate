@@ -4,6 +4,7 @@ import type { RunSummary } from "@fillrate/contracts"
 import dynamic from "next/dynamic"
 import { useMemo, useState } from "react"
 
+import { MapTile } from "@/components/app/blocks"
 import { TruckRouteTimeline } from "@/components/lab/truck-route-timeline"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -87,13 +88,13 @@ export function TimelinePanel({ summary, geo, truckId, onSelectTruck }: { summar
             {timeline.scheduled && ` · ${formatDriveTime(timeline.waitS)} waiting · ${formatDriveTime(timeline.serviceS)} service`}
           </span>
         </div>
-        <div className="h-[320px] overflow-hidden rounded-xl border sm:h-[400px] xl:h-auto xl:min-h-[440px] xl:flex-1">
+        <MapTile className="xl:flex-1" bodyClassName="h-[320px] sm:h-[400px] xl:h-auto xl:min-h-[440px]">
           {timeline.located ? (
             <TimelineMap timeline={timeline} cursor={state} routeIndex={clusterIndex} depotLabel={summary.depot.label} />
           ) : (
             <div className="text-muted-foreground flex h-full items-center justify-center p-4 text-center text-sm">Map unavailable: a stop on this shipment has no coordinates.</div>
           )}
-        </div>
+        </MapTile>
         <RoadGeometryStatus geo={geo} summary={summary} truckId={truck.id} />
       </div>
       <TruckRouteTimeline timeline={timeline} source={source} cursor={cursor} onCursorChange={setCursor} depotLabel={summary.depot.label} clock={summary.time} />

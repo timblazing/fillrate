@@ -3,8 +3,10 @@
 import { ChevronRight, Info } from "lucide-react"
 import { useState } from "react"
 
+import { Tile } from "@/components/app/blocks"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverPopup, PopoverTrigger } from "@/components/ui/popover"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatCount, formatFeet, formatMoney, formatPercent } from "@/lib/units"
 import { cn } from "@/lib/utils"
 
@@ -31,37 +33,37 @@ export const fillRate = (r: Pick<StockRow, "ordered" | "allocated">) => (r.order
 export function StockTable({ rows, onSelectOrder, className }: { rows: StockRow[]; onSelectOrder?: (orderId: string) => void; className?: string }) {
   const [open, setOpen] = useState<string | null>(null)
   return (
-    <div className={cn("bg-card overflow-x-auto rounded-xl border", className)}>
-      <table className="w-full min-w-[40rem] text-sm">
-        <thead>
-          <tr className="text-muted-foreground border-b text-xs">
-            <th className="px-3 py-2 text-left font-medium">Product</th>
-            <th className="px-3 py-2 text-right font-medium">Pieces short</th>
-            <th className="px-3 py-2 text-right font-medium">
+    <Tile className={className}>
+      <Table className="min-w-[40rem]">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Product</TableHead>
+            <TableHead className="text-right font-medium">Pieces short</TableHead>
+            <TableHead className="text-right font-medium">
               Fill rate <span className="font-normal">· allocated ÷ ordered</span>
-            </th>
-            <th className="px-3 py-2 text-left font-medium">Shorted orders</th>
-            <th className="w-10" aria-label="Details" />
-          </tr>
-        </thead>
-        <tbody>
+            </TableHead>
+            <TableHead>Shorted orders</TableHead>
+            <TableHead className="w-10" aria-label="Details" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((r) => {
             const rate = fillRate(r)
             const short = Math.max(0, r.ordered - (r.excluded ?? 0) - r.allocated)
             const expanded = open === r.product.id
             return (
-              <tr key={r.product.id} className="border-b align-top last:border-0">
-                <td className="px-3 py-2">
+              <TableRow key={r.product.id} className="align-top">
+                <TableCell>
                   <div className="font-medium">{r.product.label}</div>
                   {r.product.sku && <div className="text-muted-foreground font-mono text-[11px]">SKU {r.product.sku}</div>}
-                </td>
-                <td className={cn("px-3 py-2 text-right font-mono text-xs tabular-nums", short > 0 && "text-warning-foreground font-medium")}>
+                </TableCell>
+                <TableCell className={cn("text-right font-mono text-xs tabular-nums", short > 0 && "text-warning-foreground font-medium")}>
                   {short > 0 ? formatCount(short) : <span className="text-muted-foreground">–</span>}
-                </td>
-                <td className={cn("px-3 py-2 text-right font-mono text-xs tabular-nums", rate != null && rate < 1 && "text-warning-foreground font-medium")}>
+                </TableCell>
+                <TableCell className={cn("text-right font-mono text-xs tabular-nums", rate != null && rate < 1 && "text-warning-foreground font-medium")}>
                   {rate == null ? <span className="text-muted-foreground font-sans">N/A</span> : formatPercent(rate)}
-                </td>
-                <td className="px-3 py-2 text-xs">
+                </TableCell>
+                <TableCell className="text-xs">
                   {r.shortedOrders.length === 0 ? (
                     <span className="text-muted-foreground">none</span>
                   ) : (
@@ -92,8 +94,8 @@ export function StockTable({ rows, onSelectOrder, className }: { rows: StockRow[
                       )}
                     </div>
                   )}
-                </td>
-                <td className="px-2 py-1.5 text-right">
+                </TableCell>
+                <TableCell className="text-right">
                   <Popover>
                     <PopoverTrigger render={<Button variant="ghost" size="icon-xs" aria-label={`Stock details for ${r.product.label}`} />}>
                       <Info />
@@ -128,12 +130,12 @@ export function StockTable({ rows, onSelectOrder, className }: { rows: StockRow[
                       </dl>
                     </PopoverPopup>
                   </Popover>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )
           })}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
+    </Tile>
   )
 }

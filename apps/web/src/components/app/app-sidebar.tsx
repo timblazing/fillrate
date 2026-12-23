@@ -1,108 +1,64 @@
 "use client"
 
-import { ChevronRight, FlaskConical, LayoutGrid, Truck, type LucideIcon } from "lucide-react"
+import { FlaskConical, LayoutGrid, Route, Truck, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { type ComponentProps } from "react"
 
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible"
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-  useSidebar,
-} from "@/components/ui/sidebar"
+import { Sidebar, SidebarContent, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
 
-type NavItem = { href: string; title: string; icon: LucideIcon; items?: { href: string; title: string }[] }
-
-// Spec §4 destinations. Runs and the k explorer open from a scenario, so they sit under Scenarios.
-const navMain: NavItem[] = [
-  { href: "/scenarios", title: "Scenarios", icon: LayoutGrid, items: [{ href: "/scenarios", title: "Workbench" }, { href: "/runs", title: "Pipeline runs" }] },
+// `also`: pages without their own nav item that belong to this one.
+const nav: { href: string; title: string; icon: LucideIcon; also?: string }[] = [
+  { href: "/scenarios", title: "Scenarios", icon: LayoutGrid },
+  { href: "/runs", title: "Runs", icon: Route, also: "/explore" },
   { href: "/experiments", title: "Experiments", icon: FlaskConical },
 ]
 
-const under = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`)
-
-/** Top-level section for a path: runs and the explorer belong to Scenarios. */
-export const sectionOf = (pathname: string) =>
-  under(pathname, "/runs") || under(pathname, "/explore") ? "/scenarios" : navMain.find(({ href }) => under(pathname, href))?.href
+const under = (pathname: string, href?: string) => !!href && (pathname === href || pathname.startsWith(`${href}/`))
 
 /**
- * Product sidebar, modeled on shadcn sidebar-07 (standard sidebar that collapses to icons): brand and main nav with sub-items.
+ * Product sidebar: brand and one flat list, collapsing to icons.
  * Only the header's SidebarTrigger (or ⌘B) toggles it; there is deliberately no SidebarRail.
  */
 export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
   const pathname = usePathname()
-  const active = sectionOf(pathname)
   const { isMobile, setOpenMobile } = useSidebar()
   // The mobile sidebar is a sheet: close it once a destination is chosen.
   const close = () => isMobile && setOpenMobile(false)
 
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader>
+      <SidebarHeader className="h-14 justify-center">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip="Overview" render={<Link href="/scenarios" onClick={close} />}>
-              <div className="bg-foreground text-background flex aspect-square size-8 items-center justify-center rounded-lg">
-                <Truck className="size-4" />
-              </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">Fillrate</span>
-              </div>
+            <SidebarMenuButton tooltip="Fillrate" className="hover:bg-transparent" render={<Link href="/scenarios" onClick={close} />}>
+              <Truck />
+              <span className="text-[14px]/5 font-medium tracking-[-0.015em]">Fillrate</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="App" className="contents print:hidden">
-          <SidebarGroup>
-            <SidebarGroupLabel>Platform</SidebarGroupLabel>
-            <SidebarMenu>
-              {navMain.map((item) => (
-                <Collapsible key={item.href} defaultOpen={item.href === active} render={<SidebarMenuItem />}>
-                  <SidebarMenuButton
-                    tooltip={item.title}
-                    isActive={item.href === active && !item.items}
-                    aria-current={item.href === active ? "page" : undefined}
-                    render={<Link href={item.href} onClick={close} />}
-                  >
-                    <item.icon />
-                    <span>{item.title}</span>
-                  </SidebarMenuButton>
-                  {item.items?.length ? (
-                    <>
-                      <CollapsibleTrigger render={<SidebarMenuAction className="data-panel-open:rotate-90" />}>
-                        <ChevronRight />
-                        <span className="sr-only">Toggle {item.title}</span>
-                      </CollapsibleTrigger>
-                      <CollapsiblePanel>
-                        <SidebarMenuSub>
-                          {item.items.map((sub) => {
-                            const current = sub.href === "/scenarios" ? pathname === "/scenarios" : under(pathname, sub.href) || (sub.href === "/runs" && under(pathname, "/explore"))
-                            return (
-                              <SidebarMenuSubItem key={sub.href}>
-                                <SidebarMenuSubButton isActive={current} render={<Link href={sub.href} onClick={close} aria-current={current ? "page" : undefined} />}>
-                                  <span>{sub.title}</span>
-                                </SidebarMenuSubButton>
-                              </SidebarMenuSubItem>
-                            )
-                          })}
-                        </SidebarMenuSub>
-                      </CollapsiblePanel>
-                    </>
-                  ) : null}
-                </Collapsible>
-              ))}
+          <SidebarGroup className="py-0">
+            <SidebarMenu className="gap-0.5">
+              {nav.map((item) => {
+                const current = under(pathname, item.href) || under(pathname, item.also)
+                return (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      tooltip={item.title}
+                      isActive={current}
+                      aria-current={current ? "page" : undefined}
+                      className="text-muted-foreground [&>svg]:text-muted-foreground"
+                      render={<Link href={item.href} onClick={close} />}
+                    >
+                      <item.icon />
+                      <span>{item.title}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
             </SidebarMenu>
           </SidebarGroup>
         </nav>

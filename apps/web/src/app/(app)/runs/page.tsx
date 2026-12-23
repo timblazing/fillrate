@@ -1,7 +1,7 @@
 import Link from "next/link"
 
+import { EmptyNote, Tile } from "@/components/app/blocks"
 import { Page, PageHeader } from "@/components/app/page"
-import { Button } from "@/components/ui/button"
 import { ExampleSwitch } from "@/components/lab/example-switch"
 import { JobStatusBadge } from "@/components/lab/job-status"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -30,32 +30,23 @@ export default async function RunsPage({ searchParams }: PageProps<"/runs">) {
             example runs and runs on your saved scenarios.
           </>
         }
-        actions={
-          <>
-            <Button variant="outline" size="sm" render={<Link href="/scenarios" />}>Scenarios</Button>
-            <Button variant="outline" size="sm" render={<Link href={`/experiments?example=${example.id}`} />}>Sweeps</Button>
-          </>
-        }
       >
         <ExampleSwitch examples={Object.values(EXAMPLES).map(exampleInfo)} current={example.id} href={(id) => `/runs?example=${id}`} />
         <NewRun key={example.id} example={example.id} defaultK={example.k ?? 4} />
       </PageHeader>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">k explorer</h2>
+      <Tile title="k explorer" bodyClassName="gap-3 p-4">
         <p className="text-muted-foreground max-w-2xl text-sm text-pretty">
           Clusters the same stops for two k values near your choice with seeds 0–9, plus H3 cells at resolutions 1–3, without solving any
           shipments. Use it to pick a k whose groupings do not depend on the seed.
         </p>
         <NewExplorer key={example.id} example={example.id} defaultK={example.k ?? 4} />
-      </section>
+      </Tile>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">Recent runs</h2>
+      <Tile title="Recent runs">
         {runs.length === 0 ? (
-          <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">No runs yet.</p>
+          <EmptyNote>No runs yet.</EmptyNote>
         ) : (
-          <div className="overflow-hidden rounded-xl border">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -84,9 +75,8 @@ export default async function RunsPage({ searchParams }: PageProps<"/runs">) {
                 ))}
               </TableBody>
             </Table>
-          </div>
         )}
-      </section>
+      </Tile>
     </Page>
   )
 }
