@@ -99,9 +99,12 @@ def greedy_piece(lines, stock, strategy: Strategy) -> AllocationResult:
         allocated[line["line_id"]] = take
         stock[line["product_id"]] = stock.get(line["product_id"], 0) - take
         if take < line["ordered"]:
+            had = start.get(line["product_id"], 0)
             shortages[line["line_id"]] = (
-                f"{start.get(line['product_id'], 0)} pieces of {line['product_id']} in stock "
+                f"{had} pieces of {line['product_id']} in stock "
                 f"were already given to {GREEDY_LABELS[strategy]} lines."
+                if had
+                else f"No {line['product_id']} in stock."
             )
     return AllocationResult(allocated, stock, shortages, [ln["line_id"] for ln in order])
 

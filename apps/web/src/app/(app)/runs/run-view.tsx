@@ -479,7 +479,7 @@ function ClusterTable({ summary, cluster, onSelect, onShowShipments }: { summary
         </Button>
       </div>
       <p className="text-muted-foreground px-1 text-xs">
-        {legRule()} Widest pair is a tightness measure, not a limit
+        {legRule(miles(summary.settings.max_leg_m))} Widest pair is a tightness measure, not a limit
         {summary.settings.max_cluster_diameter_m ? ` (the optional diameter policy is on: ${miles(summary.settings.max_cluster_diameter_m)})` : ""}.
       </p>
     </div>
@@ -802,7 +802,7 @@ function Provenance({ summary }: { summary: RunSummary }) {
     [
       "Preflight",
       policy
-        ? `No coordinates: ${policy.missing_coordinates} · no route within 500 mi per drive: ${policy.far_from_depot} · stop over one trailer: ${policy.oversize_stop} · placed by ZIP only: ${policy.approximate_coordinates ?? "warn"} · reached through another stop: warn`
+        ? `No coordinates: ${policy.missing_coordinates} · no route within ${miles(s.max_leg_m)} per drive: ${policy.far_from_depot} · stop over one trailer: ${policy.oversize_stop} · placed by ZIP only: ${policy.approximate_coordinates ?? "warn"} · reached through another stop: warn`
         : "Not recorded",
     ],
     ["Excluded by user", s.excluded_line_ids?.length ? plural(s.excluded_line_ids.length, "line") : "none"],

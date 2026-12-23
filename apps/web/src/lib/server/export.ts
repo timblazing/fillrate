@@ -3,6 +3,7 @@ import "server-only";
 import type { Store } from "@fillrate/db";
 
 import { EXPORT_NOTE } from "../copy";
+import { csvCell } from "../csv";
 import { localClock } from "../timeline";
 import { type SheetColumn, sheetCsvRows, shipmentSheets } from "../shipment-sheet";
 import { ApiError, runDetail } from "./runs";
@@ -25,12 +26,8 @@ export function exportJson(store: Store, runId: string) {
 }
 
 function csv(header: string[], rows: (string | number | boolean | null | undefined)[][], note = `# ${EXPORT_NOTE}`) {
-  const cell = (v: string | number | boolean | null | undefined) => {
-    const s = v === null || v === undefined ? "" : String(v);
-    return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
   // Exports keep internal names; the first line says which UI label each maps to (spec v1.8 §15 M2 item 1).
-  return [note, ...[header, ...rows].map(r => r.map(cell).join(","))].join("\r\n") + "\r\n";
+  return [note, ...[header, ...rows].map(r => r.map(csvCell).join(","))].join("\r\n") + "\r\n";
 }
 
 export type SheetOptions = { truck?: string | null; columns?: SheetColumn[] };

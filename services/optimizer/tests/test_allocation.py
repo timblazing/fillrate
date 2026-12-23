@@ -147,3 +147,10 @@ def test_whole_order_pipeline_excludes_the_whole_order_and_reconciles():
     }
     assert out.summary.allocation.fulfillment_policy == "whole_order"
     assert out.summary.products[0].allocated == 0
+
+
+def test_shortage_says_when_there_was_no_stock():
+    lines = [line("A", "OA", "P", 2, 100), line("B", "OB", "Q", 2, 100)]
+    out = allocate(lines, {"P": 1, "Q": 0})
+    assert out.shortages["A"].startswith("1 pieces of P in stock were already given to")
+    assert out.shortages["B"] == "No Q in stock."
