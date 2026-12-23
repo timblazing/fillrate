@@ -158,12 +158,14 @@ export class Store {
 
   /**
    * Deletes scenarios with every version, branch made from them, run, sweep, geocoding job, cache entry and
-   * saved request, then content no longer referenced. Refused while any affected run or job is unfinished.
+   * saved request, then content no longer referenced. Refused while any affected run or job is unfinished,
+   * or when `confirmed` (every scenario the user agreed to delete) misses one that would go.
    */
-  deleteScenarios(scenarioIds: string[]) {
+  deleteScenarios(scenarioIds: string[], confirmed?: string[]) {
     return this.sqlite.transaction(() => {
       if (!scenarioIds.length) return { scenarios: 0, runs: 0 };
       const scenarios = this.withBranches(scenarioIds).map(r => r.id);
+      if (confirmed && scenarios.some(id => !confirmed.includes(id))) throw new Error("branches_changed");
       const list = (rows: { id: string }[]) => rows.map(r => r.id);
       const marks = (n: unknown[]) => n.map(() => "?").join(",") || "NULL";
       const versions = list(this.sqlite.prepare(`SELECT id FROM scenario_versions WHERE scenarioId IN (${marks(scenarios)})`).all(...scenarios) as { id: string }[]);

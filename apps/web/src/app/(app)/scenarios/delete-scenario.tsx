@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import type { Listed } from "./scenario-workbench"
 
 /** The delete button on a saved scenario, with a confirmation that names everything that goes with it. */
-export function DeleteScenario({ row, disabled, onOpen, onDeleted }: { row: Listed; disabled: boolean; onOpen: () => void; onDeleted: () => void }) {
+export function DeleteScenario({ row, disabled, onRefresh, onDeleted }: { row: Listed; disabled: boolean; onRefresh: () => void; onDeleted: () => void }) {
   const [open, setOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState("")
@@ -22,9 +22,16 @@ export function DeleteScenario({ row, disabled, onOpen, onDeleted }: { row: List
     setDeleting(true)
     setError("")
     try {
-      const response = await fetch(`/api/v1/scenarios/${row.id}`, { method: "DELETE" })
+      const response = await fetch(`/api/v1/scenarios/${row.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ branches: row.branches.map(b => b.id) }),
+      })
       // Already gone (deleted in another tab) is what was asked for.
-      if (!response.ok && response.status !== 404) throw new Error((await response.json()).error?.message)
+      if (!response.ok && response.status !== 404) {
+        onRefresh()
+        throw new Error((await response.json()).error?.message)
+      }
       setOpen(false)
       onDeleted()
     } catch (e) {
@@ -40,7 +47,7 @@ export function DeleteScenario({ row, disabled, onOpen, onDeleted }: { row: List
         if (deleting) return
         setOpen(next)
         setError("")
-        if (next) onOpen() // refresh, so branches saved in another tab are named too
+        if (next) onRefresh() // name branches saved in another tab too
       }}
     >
       <AlertDialogTrigger disabled={disabled} render={<Button variant="ghost" size="icon-sm" aria-label={`Delete ${row.name}`} />}>

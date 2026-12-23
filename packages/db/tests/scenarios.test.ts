@@ -57,7 +57,10 @@ test("deleting a scenario removes its versions, runs, sweeps and branches, and n
   expect(scenarioList(store)).toHaveLength(4);
 
   for (const id of doomed) store.cancelRun(id);
-  expect(store.deleteScenarios([first.scenarioId])).toEqual({scenarios:3,runs:3});
+  // A branch the user was not told about stops the delete.
+  expect(() => store.deleteScenarios([first.scenarioId],[first.scenarioId,branch.scenarioId])).toThrow("branches_changed");
+  expect(scenarioList(store)).toHaveLength(4);
+  expect(store.deleteScenarios([first.scenarioId],[first.scenarioId,branch.scenarioId,nested.scenarioId])).toEqual({scenarios:3,runs:3});
   expect(scenarioList(store).map(x=>x.id)).toEqual([kept.scenarioId]);
   expect(() => scenarioVersion(store,first.scenarioId,first.versionId)).toThrow("scenario_not_found");
   for (const id of doomed) expect(store.runView(id)).toBeNull();

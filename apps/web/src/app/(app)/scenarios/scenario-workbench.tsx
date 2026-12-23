@@ -413,7 +413,7 @@ export function ScenarioWorkbench() {
                   {row.name} · v{row.revision} · {row.depotLabel ?? "Depot"} · {row.orderCount ?? 0} orders · {new Date(row.createdAt).toLocaleString()}
                   {row.branchedFrom ? ` · branch of ${row.branchedFrom.slice(0, 8)}` : ""}
                 </Button>
-                <DeleteScenario row={row} disabled={busy || dirty} onOpen={() => void listScenarios()} onDeleted={() => removed(row)} />
+                <DeleteScenario row={row} disabled={busy || dirty} onRefresh={() => void listScenarios()} onDeleted={() => removed(row)} />
               </div>
             ))}
           </div>
