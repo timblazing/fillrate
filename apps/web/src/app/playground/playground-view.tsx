@@ -1,7 +1,7 @@
 "use client"
 
 import type { RunSummary } from "@fillrate/contracts"
-import { MapPin, SlidersHorizontal, Truck } from "lucide-react"
+import { MapPin, SlidersHorizontal } from "lucide-react"
 import { useState } from "react"
 
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs"
@@ -202,7 +202,6 @@ function SampleInputs({ example }: { example: Example }) {
               Delivery location
             </span>
             <span>+ Depot</span>
-            <span className="ml-auto">Unclustered / no routes yet</span>
           </div>
         </section>
         <section aria-labelledby="stock-coverage" className="bg-background rounded-md border">
@@ -281,14 +280,6 @@ function SampleInputs({ example }: { example: Example }) {
           </table>
         </div>
       </section>
-      <div className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-xs">
-        <span className="flex items-center gap-2">
-          <Truck aria-hidden="true" className="size-4" />
-          No shipments yet
-        </span>
-        <span>Allocate → Cluster → Build loads → Validate</span>
-        <span className="lg:ml-auto">Run the sample to inspect the plan</span>
-      </div>
     </div>
   )
 }
