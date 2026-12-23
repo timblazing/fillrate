@@ -136,7 +136,7 @@ export function runSettingsLine(s: RunSummary["settings"]) {
     s.travel_circuity !== runDefaults.travel_circuity && `miles × ${s.travel_circuity}`,
     (s.allocation_strategy ?? runDefaults.allocation_strategy) !== runDefaults.allocation_strategy && allocationStrategyLabel[s.allocation_strategy!],
     s.fulfillment_policy === "whole_order" && fulfillmentPolicyLabel.whole_order,
-    s.objective === "cost" ? "Lowest cost" : s.objective === "weighted_distance" ? "Fewest miles" : "",
+    s.objective === "cost" ? "Lowest cost" : s.objective === "weighted_distance" ? (s.weighted_truck_penalty_m ? `Fewest miles, each truck counts as ${formatMiles(s.weighted_truck_penalty_m / METERS_PER_MILE)}` : "Fewest miles") : "",
     s.excluded_line_ids?.length ? `${plural(s.excluded_line_ids.length, "line")} excluded` : "",
     ...seeds,
   ].filter(Boolean).join(" · ")
