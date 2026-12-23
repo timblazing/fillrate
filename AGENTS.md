@@ -12,7 +12,7 @@ Canonical instructions for Codex and Claude Code (`CLAUDE.md` imports this file)
    ```
 2. Pick or create a GitHub issue for the work, and set its status on the [Fillrate work project](https://github.com/users/timblazing/projects/2) (Triage, Ready, In progress, Blocked, Done).
 3. Commit in small, clear commits. Push and open one PR to `main` that links the issue, summarizes the change and lists what you verified.
-4. Squash-merge once lint, typecheck, test, `build` and `build:static` pass locally; there is no CI. Then clean up: delete the remote branch, fast-forward local `main`, and remove the worktree and local branch. Never delete a branch or worktree with unmerged or uncommitted work.
+4. Squash-merge once CI passes (lint, typecheck, tests, `build:static` and the optimizer's tests); run `build` locally too when you change server code. Then clean up: delete the remote branch, fast-forward local `main`, and remove the worktree and local branch. Never delete a branch or worktree with unmerged or uncommitted work.
 5. If the work can't be finished, push the branch and leave a short comment on the issue: what's done, what's blocking, the next step.
 6. Update `README.md` or `docs/product.md` only when user-facing behavior or a product decision changes.
 
