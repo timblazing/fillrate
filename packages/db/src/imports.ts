@@ -1,6 +1,6 @@
-import { parseContract, type ScenarioDocument } from "@fillrate/contracts";
+import type { ScenarioDocument } from "@fillrate/contracts";
 import { reviewScenario, type DataReview } from "./review";
-import { validateScenario } from "./scenarios";
+import { scenarioMessage, validateScenario } from "./scenarios";
 
 export const ORDER_COLUMNS = ["order_id", "customer_id", "line_id", "order_date", "location_id", "location_label", "address", "latitude", "longitude", "product", "ordered_pieces", "net_value_per_piece", "linear_feet_per_piece", "priority"] as const;
 export const INVENTORY_COLUMNS = ["product", "available_pieces"] as const;
@@ -142,7 +142,7 @@ function previewScenarioJson(input: ImportInput): ImportPreview {
   try { value = JSON.parse(text); } catch { return fail("json", "Scenario JSON is not valid JSON."); }
   const candidate = value && typeof value === "object" && "document" in value ? (value as { document: unknown }).document : value;
   let doc: ScenarioDocument;
-  try { doc = validateScenario(candidate); } catch (e) { return fail("contract", (e as Error).message); }
+  try { doc = validateScenario(candidate); } catch (e) { return fail("contract", scenarioMessage(e) ?? (e as Error).message); }
   const missing = doc.products.filter(p => !doc.inventory.some(i => i.product_id === p.id));
   for (const p of missing) result.errors.push({ file: "scenario", row: 1, column: "inventory", code: "missing_inventory", message: `Missing inventory for ${p.id}; enter zero explicitly if unavailable.` });
   if (result.errors.length) return result;
@@ -250,8 +250,8 @@ export function previewCsvImport(input: CsvImportInput): CsvImportPreview {
   if (totalLoad > BigInt(Number.MAX_SAFE_INTEGER) || totalValue > BigInt(Number.MAX_SAFE_INTEGER)) issue("orders", 1, "", "overflow", "Scenario totals exceed the exact integer range.");
   if (!input.name.trim()) issue("orders", 1, "name", "name", "Scenario name is required.");
   if (!errors.length) {
-    try { result.document = parseContract("ScenarioDocument", { schema_version: 1, name: input.name.trim(), depot: input.depot, products: [...products.values()], locations: [...locations.values()], orders: [...orders.values()], inventory }); }
-    catch (e) { issue("orders", 1, "", "contract", (e as Error).message); }
+    try { result.document = validateScenario({ schema_version: 1, name: input.name.trim(), depot: input.depot, products: [...products.values()], locations: [...locations.values()], orders: [...orders.values()], inventory }); }
+    catch (e) { issue("orders", 1, "", "contract", scenarioMessage(e) ?? (e as Error).message); }
   }
   if (result.document && !errors.length) result.review = reviewScenario(result.document);
   result.valid = errors.length === 0;
