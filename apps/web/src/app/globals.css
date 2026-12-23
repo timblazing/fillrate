@@ -356,6 +356,11 @@
 [data-slot="toggle"].border-input[data-pressed] {
   background-image: linear-gradient(var(--input), var(--input));
 }
+/* The shadows above replace the utilities' focus ring, so focus is an outline instead. */
+:is([data-slot="button"], [data-slot="toggle"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
 [data-slot="input-control"],
 [data-slot="textarea-control"],
 [data-slot="select-trigger"] {
