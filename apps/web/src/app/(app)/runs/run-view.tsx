@@ -1,7 +1,7 @@
 "use client"
 
 import type { RunSummary } from "@fillrate/contracts"
-import { ArrowLeft, Ban, Check, Download, Loader, Pencil, Printer } from "lucide-react"
+import { ArrowLeft, Ban, Check, Download, Ellipsis, Loader, Pencil, Printer } from "lucide-react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react"
@@ -25,10 +25,10 @@ import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs"
 import { toastManager } from "@/components/ui/toast"
-import { allocationSettingsLabel, COST_FALLBACK, legRule, preflightChecks, reasonGroup, reasonLabel, shipmentLabel, shipments, type UnshippedGroup, unshippedGroups } from "@/lib/copy"
+import { allocationSettingsLabel, COST_FALLBACK, failureCopy, legRule, preflightChecks, reasonGroup, reasonLabel, runSettingsLine, shipmentLabel, shipments, type UnshippedGroup, unshippedGroups } from "@/lib/copy"
 import type { RunDetail } from "@/lib/server/runs"
 import { METERS_PER_MILE } from "@/lib/shipment-sheet"
-import { FILL_LOW, fillBand, formatCount, formatFeet, formatMiles, formatMoney, formatPercent, plural, travelBasis } from "@/lib/units"
+import { FILL_LOW, fillBand, formatCount, formatFeet, formatMiles, formatMoney, formatPercent, formatWhen, plural, travelBasis } from "@/lib/units"
 import { cn } from "@/lib/utils"
 
 
@@ -54,7 +54,7 @@ const strategyLabel = (summary: RunSummary) =>
 const useRun = (initial: PipelineDetail) =>
   usePolled(`/api/v1/runs/${initial.id}`, initial, (run) => isActive(run.status), { slow: { after: 60_000, every: 5_000 } })
 
-export function RunView({ initial, rerun, scenarioHref = null }: { initial: PipelineDetail; rerun?: Rerun | null; scenarioHref?: string | null }) {
+export function RunView({ initial, scenario, rerun, scenarioHref = null }: { initial: PipelineDetail; scenario: { name: string; revision: number }; rerun?: Rerun | null; scenarioHref?: string | null }) {
   const [run, setRun] = useRun(initial)
   const [cancelling, setCancelling] = useState(false)
   const active = isActive(run.status)
@@ -74,20 +74,31 @@ export function RunView({ initial, rerun, scenarioHref = null }: { initial: Pipe
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="ghost" size="icon-sm" render={<Link href="/runs" aria-label="All runs" />}>
-          <ArrowLeft />
-        </Button>
-        <PageTitle className="font-mono">Run {run.id.slice(0, 8)}</PageTitle>
-        <JobStatusBadge state={run.status} />
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {run.settings.cluster_strategy === "kmeans" ? `k ${run.settings.k ?? "auto"}` : run.settings.cluster_strategy === "h3" ? `H3 r${run.settings.h3_resolution}` : "no clustering"} · solver seed {run.settings.solver_seed}
-          {run.settings.inventory_percent !== 100 && ` · inventory ${run.settings.inventory_percent}%`}
-        </span>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 items-start gap-2">
+          <Button variant="ghost" size="icon-sm" className="-ml-1.5" render={<Link href="/runs" aria-label="All runs" />}>
+            <ArrowLeft />
+          </Button>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <PageTitle>{scenario.name}</PageTitle>
+              <JobStatusBadge state={run.status} outcome={run.summary} />
+            </div>
+            <p className="text-muted-foreground text-sm text-pretty">
+              {scenario.revision > 1 && `Version ${scenario.revision} · `}
+              {runSettingsLine(run.settings)} · <time suppressHydrationWarning>{formatWhen(run.created_at)}</time> · <span className="font-mono text-xs">{run.id.slice(0, 8)}</span>
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {active && (
             <Button variant="destructive-outline" size="sm" onClick={cancel} loading={cancelling}>
               <Ban aria-hidden /> Cancel
+            </Button>
+          )}
+          {ended && scenarioHref && (
+            <Button variant="outline" size="sm" className={cn(run.status === "succeeded" && "max-sm:hidden")} render={<Link href={scenarioHref} />}>
+              <Pencil aria-hidden /> Open scenario
             </Button>
           )}
           {run.status === "succeeded" && (
@@ -95,17 +106,12 @@ export function RunView({ initial, rerun, scenarioHref = null }: { initial: Pipe
               <Button variant="outline" size="sm" render={<Link href={`/runs/${run.id}/sheet`} />}>
                 <Printer aria-hidden /> Shipment sheets
               </Button>
-              <ExportMenu id={run.id} />
+              <ExportMenu id={run.id} scenarioHref={scenarioHref} />
             </>
-          )}
-          {ended && scenarioHref && (
-            <Button variant="outline" size="sm" render={<Link href={scenarioHref} />}>
-              <Pencil aria-hidden /> Open scenario
-            </Button>
           )}
           {ended && rerun && <RerunButton rerun={rerun} variant={run.status === "failed" && failure.fixFirst ? "outline" : "default"} />}
         </div>
-      </div>
+      </header>
 
       {active && (
         <Progress run={run} />
@@ -134,27 +140,21 @@ export function RunView({ initial, rerun, scenarioHref = null }: { initial: Pipe
   )
 }
 
-/** Actionable copy for a failed run's code; `fixFirst` means rerunning the same input fails the same way. */
-function failureCopy(code: string): { title: string; next: string; fixFirst: boolean } {
-  if (code === "preflight_blocked")
-    return { title: "Blocked by preflight checks", next: "Open the scenario to fix or exclude the flagged stops, or change the check to a warning, then run again. Running the same version again is blocked the same way.", fixFirst: true }
-  if (code === "interrupted")
-    return { title: "Interrupted by a restart", next: "The server restarted while this run was in progress. Run again to start it over.", fixFirst: false }
-  if (code === "optimizer_unavailable")
-    return { title: "Optimizer not running", next: "Start the optimizer service (bun run optimizer), then run again.", fixFirst: false }
-  if (code === "run_wall_limit")
-    return { title: "Stopped at the run time limit", next: "Lower the solve time per cluster or split the work into more clusters, then run again.", fixFirst: true }
-  return { title: "Run failed", next: "Run again to retry with the same version and settings. If it fails the same way, the input or settings need to change.", fixFirst: false }
-}
-
-function ExportMenu({ id }: { id: string }) {
+/** Exports; on a phone it also holds the scenario link, so the header stays on one row. */
+function ExportMenu({ id, scenarioHref }: { id: string; scenarioHref: string | null }) {
   const href = (q: string) => `/api/v1/runs/${id}/export?${q}`
   return (
     <Menu>
-      <MenuTrigger render={<Button variant="outline" size="sm" />}>
-        <Download aria-hidden /> Export
+      <MenuTrigger render={<Button variant="outline" size="sm" aria-label="Export" />}>
+        <Download aria-hidden className="max-sm:hidden" /> <span className="max-sm:hidden">Export</span>
+        <Ellipsis aria-hidden className="sm:hidden" />
       </MenuTrigger>
       <MenuPopup align="end">
+        {scenarioHref && (
+          <MenuItem className="sm:hidden" render={<Link href={scenarioHref} />}>
+            Open scenario
+          </MenuItem>
+        )}
         {[
           ["format=json", "Run JSON (inputs, results)"],
           ["format=csv&table=sheet", "Shipment sheets CSV"],
@@ -382,14 +382,16 @@ function ValidityAlert({ summary, unplannedPieces }: { summary: RunSummary; unpl
       </Alert>
     )
   }
-  return (
-    <Alert variant="success">
-      <AlertTitle>{summary.coverage === "empty" ? "Nothing to ship" : "Validated, complete"}</AlertTitle>
-      <AlertDescription>
-        {summary.coverage === "empty" ? "No allocated stock reached a stop." : "Every allocated piece is on a validated shipment."} Shipment count and miles are heuristic best-found values, not proven optimal.
-      </AlertDescription>
-    </Alert>
-  )
+  if (summary.coverage === "empty") {
+    return (
+      <Alert>
+        <AlertTitle>Nothing to ship</AlertTitle>
+        <AlertDescription>No allocated stock reached a stop.</AlertDescription>
+      </Alert>
+    )
+  }
+  // A complete, validated plan needs no notice: the header badge says so.
+  return null
 }
 
 /** Preflight checks this run recorded. A blocked run fails before this point, so these ran as warnings. */
@@ -397,11 +399,7 @@ function PreflightNotes({ summary }: { summary: RunSummary }) {
   const found = summary.preflight ?? []
   if (!found.length) return null
   return (
-    <Tile label="Preflight" bodyClassName="px-4 py-3 text-sm">
-      <div className="mb-1.5 flex flex-wrap items-baseline gap-2">
-        <span className="font-medium">Preflight</span>
-        <span className="text-muted-foreground text-xs">These checks were set to warn for this run, so it ran; each is recorded in the settings snapshot.</span>
-      </div>
+    <Tile label="Preflight" bodyClassName="px-4 py-2.5">
       <ul className="flex flex-col gap-1">
         {found.map((f) => (
           <li key={f.check} className="flex flex-wrap items-baseline gap-2 text-xs">
@@ -789,6 +787,7 @@ function Provenance({ summary }: { summary: RunSummary }) {
   const s = summary.settings
   const policy = s.preflight
   const rows: [string, string][] = [
+    ["Result", `${summary.validity === "valid" ? "Every shipment passed independent validation" : "Not every cluster has validated shipments"}. Shipment count and miles are the best found, not proven optimal.`],
     [
       "Objective",
       s.objective === "trucks_then_distance"

@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { initializeDatabase } from "@/lib/server/database"
 import { visibleExperiments } from "@/lib/server/experiments"
 import { EXAMPLES, exampleInfo, maxSweepRuns, pageExample } from "@/lib/server/runs"
+import { formatWhen } from "@/lib/units"
 
 import { SweepBuilder } from "./sweep-builder"
 
@@ -52,10 +53,9 @@ export default async function ExperimentsPage({ searchParams }: PageProps<"/expe
                   <TableRow key={e.id}>
                     <TableCell>
                       <Link href={`/experiments/${e.id}`} className="underline-offset-4 hover:underline">{e.name}</Link>
-                      <span className="text-muted-foreground ml-2 font-mono text-xs">{e.id.slice(0, 8)}</span>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{e.finished} / {e.runs}</TableCell>
-                    <TableCell className="text-muted-foreground text-right text-xs tabular-nums">{new Date(e.createdAt).toISOString().replace("T", " ").slice(0, 19)} UTC</TableCell>
+                    <TableCell className="text-muted-foreground text-right tabular-nums" suppressHydrationWarning>{formatWhen(e.createdAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -64,6 +64,27 @@ test("cancelling a queued run keeps it from starting; cancelling a running run r
   expect(() => store.cancelRun("missing")).toThrow("run_not_found");
 });
 
+test("the run list carries each run's scenario, settings, totals and failure without loading its result", () => {
+  const totals = { planned_cents: 100, trucks: 2, avg_fill: 0.9, loaded_distance_m: 5 };
+  const settings = { ...snapshot, document: { k: 3 } };
+  const add = (now: number, kind: "pipeline" | "explorer" = "pipeline") => store.createRun(versionId, settings, kind, { status: "running", now });
+  const done = add(1), failed = add(2), cancelled = add(3), explorer = add(4, "explorer"), active = add(5);
+  store.finishRun(done, { status: "succeeded", result: { summary: { validity: "valid", coverage: "complete", totals } as never } });
+  store.finishRun(failed, { status: "failed", error: { code: "preflight_blocked", message: "blocked" } });
+  store.cancelRun(cancelled);
+  store.finishRun(explorer, { status: "succeeded", result: { explorer: { ks: [3] } as never } });
+  const later = store.saveVersion(store.versionScenario(versionId)!.scenarioId, versionId, { ...snapshot, document: { name: "Renamed" } }, "Test");
+  const renamed = store.createRun(later, settings, "pipeline", { now: 6 });
+
+  const runs = store.listRuns(50, "operator");
+  expect(runs.map(r => r.id)).toEqual([renamed, active, explorer, cancelled, failed, done]);
+  const by = (id: string) => runs.find(r => r.id === id)!;
+  expect(by(done)).toMatchObject({ scenario: { name: "Synthetic", revision: 1 }, settings: { k: 3 }, failure: null, outcome: { validity: "valid", coverage: "complete", totals } });
+  expect(by(failed)).toMatchObject({ status: "failed", failure: "preflight_blocked", outcome: null });
+  for (const id of [cancelled, explorer, active]) expect(by(id)).toMatchObject({ failure: null, outcome: null });
+  expect(by(renamed)).toMatchObject({ status: "queued", scenario: { name: "Renamed", revision: 2 } });
+});
+
 test("on startup unfinished runs fail as interrupted and finished runs are untouched", () => {
   const queued = store.createRun(versionId, snapshot);
   const running = store.createRun(versionId, snapshot, "pipeline", { status: "running" });

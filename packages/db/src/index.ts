@@ -133,9 +133,10 @@ export class Store {
     return row.ownerId;
   }
 
-  /** The scenario a version belongs to, with its owner, or null for an unknown version. */
+  /** The scenario a version belongs to, with its owner and the name it had in that version, or null for an unknown version. */
   versionScenario(versionId: string) {
-    return this.db.select({ scenarioId: s.versions.scenarioId, ownerId: s.scenarios.ownerId }).from(s.versions).innerJoin(s.scenarios, eq(s.scenarios.id, s.versions.scenarioId)).where(eq(s.versions.id, versionId)).get() ?? null;
+    return this.db.select({ scenarioId: s.versions.scenarioId, ownerId: s.scenarios.ownerId, revision: s.versions.revision, name: sql<string>`coalesce(json_extract(${s.versions.document}, '$.document.name'), ${s.scenarios.name})` })
+      .from(s.versions).innerJoin(s.scenarios, eq(s.scenarios.id, s.versions.scenarioId)).where(eq(s.versions.id, versionId)).get() ?? null;
   }
 
   scenarioOwner(scenarioId: string) {
@@ -249,13 +250,35 @@ export class Store {
     return JSON.parse(version.document) as Snapshot;
   }
 
-  /** Runs on bundled examples, plus runs on `ownerId`'s scenarios. */
+  /**
+   * Runs on bundled examples, plus runs on `ownerId`'s scenarios, with what a list needs to tell them apart. SQLite reads
+   * the totals out of each stored result, so no whole result is loaded; `outcome` is null until a pipeline run succeeds,
+   * and for runs made before direct solves.
+   */
   listRuns(limit = 50, ownerId: string | null = null) {
-    return this.db.select({ id: s.runs.id, status: s.runs.status, createdAt: s.runs.createdAt, versionId: s.runs.versionId, kind: s.runs.kind, scenarioOwner: s.scenarios.ownerId })
+    const scenarios = new Map<string, { name: string; revision: number }>();
+    const scenario = (versionId: string) => {
+      const known = scenarios.get(versionId);
+      if (known) return known;
+      const { name, revision } = this.versionScenario(versionId)!;
+      scenarios.set(versionId, { name, revision });
+      return { name, revision };
+    };
+    return this.db.select({
+      id: s.runs.id, status: s.runs.status, createdAt: s.runs.createdAt, versionId: s.runs.versionId, kind: s.runs.kind, scenarioOwner: s.scenarios.ownerId, settings: s.runs.settings,
+      failure: sql<string | null>`json_extract(${s.runs.error}, '$.code')`,
+      outcome: sql<string | null>`json_extract(${s.runs.result}, '$.summary.validity', '$.summary.coverage', '$.summary.totals')`,
+    })
       .from(s.runs).innerJoin(s.versions, eq(s.versions.id, s.runs.versionId)).innerJoin(s.scenarios, eq(s.scenarios.id, s.versions.scenarioId))
       .where(sql`${s.scenarios.ownerId} = ${EXAMPLES_OWNER} OR ${s.scenarios.ownerId} = ${ownerId ?? ""}`)
       .orderBy(sql`${s.runs.createdAt} desc`, sql`${s.runs.id} desc`).limit(limit).all()
-      .map(run => ({ ...run, status: asRunStatus(run.status) }));
+      .map(run => {
+        const [validity, coverage, totals] = JSON.parse(run.outcome ?? "[]") as [RunSummary["validity"]?, RunSummary["coverage"]?, RunSummary["totals"]?];
+        return {
+          ...run, status: asRunStatus(run.status), scenario: scenario(run.versionId), settings: (JSON.parse(run.settings) as Snapshot).document,
+          outcome: totals ? { validity: validity!, coverage: coverage!, totals } : null,
+        };
+      });
   }
 
   /** A run's identity, settings and status; the result is read separately with `runResult`. */

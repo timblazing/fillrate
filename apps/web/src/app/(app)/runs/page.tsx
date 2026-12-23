@@ -1,82 +1,52 @@
 import Link from "next/link"
 
-import { EmptyNote, Tile } from "@/components/app/blocks"
+import { Tile } from "@/components/app/blocks"
 import { Page, PageHeader } from "@/components/app/page"
 import { ExampleSwitch } from "@/components/lab/example-switch"
-import { JobStatusBadge } from "@/components/lab/job-status"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Button } from "@/components/ui/button"
 import { initializeDatabase } from "@/lib/server/database"
+import { runList } from "@/lib/server/run-list"
 import { EXAMPLES, exampleInfo, pageExample } from "@/lib/server/runs"
-import { visibleRuns } from "@/lib/server/scenarios"
 
 import { NewExplorer, NewRun } from "./new-run"
+import { RunList } from "./run-list"
 
 export const dynamic = "force-dynamic"
 export const metadata = { title: "Runs · Fillrate" }
 
 export default async function RunsPage({ searchParams }: PageProps<"/runs">) {
   const { example: exampleParam } = await searchParams
-  const runs = visibleRuns(initializeDatabase())
+  const runs = runList(initializeDatabase())
   const example = exampleInfo(pageExample(exampleParam))
+  // Starting an example stays out of the way: `?example=` opens it.
+  const open = exampleParam !== undefined
 
   return (
     <Page>
       <PageHeader
-        title="Pipeline runs"
-        description={
-          <>
-            Each run allocates stock, groups stops into clusters with k-means, builds 53 ft shipments with PyVRP and validates every
-            shipment independently. Runs here use a bundled synthetic scenario; imported data lives under scenarios. The list shows
-            example runs and runs on your saved scenarios.
-          </>
+        title="Runs"
+        actions={
+          <Button variant="outline" size="sm" aria-expanded={open} render={<Link href={open ? "/runs" : `/runs?example=${example.id}`} scroll={false} />}>
+            {open ? "Close" : "Run an example"}
+          </Button>
         }
-      >
-        <ExampleSwitch examples={Object.values(EXAMPLES).map(exampleInfo)} current={example.id} href={(id) => `/runs?example=${id}`} />
-        <NewRun key={example.id} example={example.id} defaultK={example.k ?? 4} />
-      </PageHeader>
+      />
 
-      <Tile title="k explorer" bodyClassName="gap-3 p-4">
-        <p className="text-muted-foreground max-w-2xl text-sm text-pretty">
-          Clusters the same stops for two k values near your choice with seeds 0–9, plus H3 cells at resolutions 1–3, without solving any
-          shipments. Use it to pick a k whose groupings do not depend on the seed.
-        </p>
-        <NewExplorer key={example.id} example={example.id} defaultK={example.k ?? 4} />
-      </Tile>
+      {open && (
+        <Tile title="Run an example">
+          <div className="flex flex-col gap-4 p-4">
+            <ExampleSwitch examples={Object.values(EXAMPLES).map(exampleInfo)} current={example.id} href={(id) => `/runs?example=${id}`} />
+            <NewRun key={example.id} example={example.id} defaultK={example.k ?? 4} />
+          </div>
+          <div className="flex flex-col gap-3 border-t-[0.5px] p-4">
+            <h3 className="text-sm font-medium">k explorer</h3>
+            <p className="text-muted-foreground max-w-2xl text-sm text-pretty">Compares ways to group the stops, without building shipments, so you can pick a k that holds up.</p>
+            <NewExplorer key={example.id} example={example.id} defaultK={example.k ?? 4} />
+          </div>
+        </Tile>
+      )}
 
-      <Tile title="Recent runs">
-        {runs.length === 0 ? (
-          <EmptyNote>No runs yet.</EmptyNote>
-        ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Run</TableHead>
-                  <TableHead>Kind</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Created</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {runs.map((run) => (
-                  <TableRow key={run.id}>
-                    <TableCell>
-                      <Link href={`/${run.kind === "explorer" ? "explore" : "runs"}/${run.id}`} className="font-mono text-xs underline-offset-4 hover:underline">
-                        {run.id.slice(0, 8)}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">{run.kind === "explorer" ? "k explorer" : "Pipeline"}</TableCell>
-                    <TableCell>
-                      <JobStatusBadge state={run.status} />
-                    </TableCell>
-                    <TableCell className="text-muted-foreground text-right text-xs tabular-nums">
-                      {new Date(run.createdAt).toISOString().replace("T", " ").slice(0, 19)} UTC
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-        )}
-      </Tile>
+      <RunList key={runs[0]?.id} initial={runs} />
     </Page>
   )
 }

@@ -3,15 +3,10 @@ import { parseContract, type Snapshot } from "@fillrate/contracts";
 import type { Store } from "@fillrate/db";
 import { validateScenario } from "@fillrate/db/scenarios";
 import { preflightChecks } from "@fillrate/db/preflight";
-import { assertOwnVersion, OWNER } from "./access";
+import { assertOwnVersion } from "./access";
 import { ApiError } from "./errors";
 import { launchRun } from "./runs";
 
-/** Runs on bundled examples plus saved scenarios. */
-export function visibleRuns(store: Store) {
-  // Matrix-build jobs from older versions are not runs anymore.
-  return store.listRuns(50, OWNER).filter(run => (run.kind as string) !== "travel_snapshot");
-}
 export async function boundedJson(request: Request, limit = 10 * 1024 * 1024) {
   const reader = request.body?.getReader();
   if (!reader) throw new ApiError(400, "empty_body", "A JSON body is required.");

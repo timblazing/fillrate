@@ -19,19 +19,19 @@ function subscribeSteps(onChange: () => void) {
 
 function stepsCollapsed() {
   try {
-    return localStorage.getItem(STEPS_PREF) === "1"
+    return localStorage.getItem(STEPS_PREF) !== "0"
   } catch {
-    return false
+    return true
   }
 }
 
 /**
- * The "Steps" section (design review `run.stages`): expanded by default during and after a run. Collapsing is a
- * per-browser preference remembered in localStorage; it never hides a failed step.
+ * The "Steps" section (design review `run.stages`): collapsed by default so the results come first. Opening it is a
+ * per-browser preference remembered in localStorage.
  */
 export function StepsPanel({ children, actions, className }: { children: React.ReactNode; actions?: React.ReactNode; className?: string }) {
-  // Server render and first paint are expanded; a remembered "collapsed" applies after hydration.
-  const open = !useSyncExternalStore(subscribeSteps, stepsCollapsed, () => false)
+  // Server render and first paint are collapsed; a remembered "open" applies after hydration.
+  const open = !useSyncExternalStore(subscribeSteps, stepsCollapsed, () => true)
   const toggle = () => {
     try {
       localStorage.setItem(STEPS_PREF, open ? "1" : "0")

@@ -120,6 +120,12 @@ export function explorerSummary(store: Store, runId: string): ExplorerSummary | 
   return store.runResult(runId)?.explorer ?? null;
 }
 
+/** The scenario a run used, as it was named then. Null for an unknown run. */
+export function runScenario(store: Store, runId: string) {
+  const view = store.runView(runId);
+  return view && store.versionScenario(view.versionId);
+}
+
 export function runDetail(store: Store, runId: string) {
   const view = store.runView(runId);
   if (!view) throw new ApiError(404, "run_not_found", "No run with this ID.");

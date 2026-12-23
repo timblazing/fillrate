@@ -30,26 +30,32 @@ type ExplorerDetail = Extract<RunDetail, { kind: "explorer" }>
 /** Imported scenarios pick up "Use this k" on /scenarios from this browser key. */
 export const USE_K_KEY = "fillrate.use-k.v1"
 
-export function ExplorerView({ initial, imported, example }: { initial: ExplorerDetail; imported: boolean; example: string | null }) {
+export function ExplorerView({ initial, scenario, imported, example }: { initial: ExplorerDetail; scenario: string; imported: boolean; example: string | null }) {
   const [run] = usePolled(`/api/v1/runs/${initial.id}`, initial, (r) => isActive(r.status))
   const settings = run.explorer_settings as unknown as ExplorerSettings
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="ghost" size="icon-sm" render={<Link href={imported ? "/scenarios" : "/runs"} aria-label="Back" />}>
-          <ArrowLeft />
-        </Button>
-        <PageTitle>k explorer <span className="font-mono">{run.id.slice(0, 8)}</span></PageTitle>
-        <JobStatusBadge state={run.status} />
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {settings.ks ? `k ${settings.ks.join(", ")}` : "k near the selected value"} · seeds {(settings.seeds ?? []).join(", ")} · H3 {(settings.h3_resolutions ?? []).join(", ") || "none"}
-        </span>
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 items-start gap-2">
+          <Button variant="ghost" size="icon-sm" className="-ml-1.5" render={<Link href={imported ? "/scenarios" : "/runs"} aria-label="Back" />}>
+            <ArrowLeft />
+          </Button>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <PageTitle>{scenario}</PageTitle>
+              <JobStatusBadge state={run.status} />
+            </div>
+            <p className="text-muted-foreground text-sm text-pretty">
+              k explorer · {settings.ks ? `k ${settings.ks.join(", ")}` : "k near the selected value"} · seeds {(settings.seeds ?? []).join(", ")} · H3 {(settings.h3_resolutions ?? []).join(", ") || "none"}
+            </p>
+          </div>
+        </div>
         {run.status === "succeeded" && run.explorer && (
-          <Button variant="outline" size="sm" className="ml-auto" render={<a href={`/api/v1/runs/${run.id}/export?format=python`} download />}>
+          <Button variant="outline" size="sm" render={<a href={`/api/v1/runs/${run.id}/export?format=python`} download />}>
             <Download aria-hidden /> Python replay bundle
           </Button>
         )}
-      </div>
+      </header>
       <p className="text-muted-foreground max-w-3xl text-sm text-pretty">
         Clustering only: no stock is reallocated and no shipments are solved. The error sum, stability and seed agreement describe how the
         groupings behave across seeds. They are not solver objectives and not a probability that a grouping is correct.

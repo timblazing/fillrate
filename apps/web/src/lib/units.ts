@@ -29,6 +29,11 @@ export function formatCount(n: number) {
   return n.toLocaleString("en-US")
 }
 
+/** "Dec 23, 5:11 PM" in the reader's time zone. Render it with `suppressHydrationWarning`: the server may sit in another one. */
+export function formatWhen(ms: number) {
+  return new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replaceAll("\u202f", " ")
+}
+
 /** Fill bands used by every truck-fill visual, so "low" means the same thing everywhere. */
 export type FillBand = "low" | "fair" | "full"
 
