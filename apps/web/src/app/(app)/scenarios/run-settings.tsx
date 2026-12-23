@@ -2,27 +2,10 @@ import type { Dispatch, SetStateAction } from "react"
 import { ChevronDownIcon } from "lucide-react"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
-import type { ScenarioRunSettings } from "@/lib/run-defaults"
+import { numberSettings, type ScenarioRunSettings } from "@/lib/run-defaults"
 import { METERS_PER_MILE } from "@/lib/shipment-sheet"
 import { Field, Pick } from "./workbench-ui"
 
-// Number settings, shown in feet, miles and dollars; `scale` converts to the stored integer unit.
-const numberSettings: [keyof ScenarioRunSettings, string, number?][] = [
-  ["trailer_capacity", "Trailer capacity (ft)", 100],
-  ["max_leg_m", "Maximum leg (miles)", METERS_PER_MILE],
-  ["k", "Clusters (blank = auto)"],
-  ["kmeans_seed", "Cluster seed"],
-  ["solver_seed", "Solver seed"],
-  ["solver_time_limit_s", "Time per cluster (seconds)"],
-  ["inventory_percent", "Inventory available (%)"],
-  ["h3_resolution", "H3 resolution (H3 method)"],
-  ["solver_max_iterations", "Iterations (blank = time limit)"],
-  ["max_cluster_diameter_m", "Cluster diameter (miles; blank = off)", METERS_PER_MILE],
-  ["travel_circuity", "Travel circuity"],
-  ["cluster_circuity", "Cluster circuity"],
-  ["cost_per_truck_cents", "Cost per truck ($)", 100],
-  ["cost_per_mile_cents", "Cost per mile ($)", 100],
-]
 const shown = (value: unknown, scale = 1) => (value == null ? "" : String(scale === 1 ? value : Math.round(((value as number) / scale) * 100) / 100))
 
 const preflightItems = [

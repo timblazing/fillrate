@@ -5,6 +5,7 @@ import { canonical } from "@fillrate/db/canonical";
 import { changedAssumptions, compareRuns, DEFAULT_COMPARISON, expandSweep, METRICS, parseComparison, SWEEP_AXES, SweepError, type SweepAxes } from "@fillrate/db/experiments";
 import { preflightChecks } from "@fillrate/db/preflight";
 import { validateScenario } from "@fillrate/db/scenarios";
+import { settingsMessage } from "@/lib/run-defaults";
 import { assertOwnVersion, assertVersionRead, OWNER } from "./access";
 import { solver } from "./database";
 import { ApiError, exampleForVersion, exampleSettings, exampleVersion, launchRun, maxSweepRuns, parseExample, runSummary, type Example } from "./runs";
@@ -33,7 +34,7 @@ function parseSettings(input: unknown): RunSettings {
   try {
     return parseContract("RunSettings", withDefaults(input));
   }
-  catch (error) { throw new ApiError(400, "invalid_settings", error instanceof Error ? error.message : "Invalid settings.", ["settings"]); }
+  catch (error) { throw new ApiError(400, "invalid_settings", settingsMessage(error) ?? (error instanceof Error ? error.message : "Invalid settings."), ["settings"]); }
 }
 /** Pydantic owns defaults; the JSON Schema does not apply them, so start from the example's. */
 function withDefaults(input: unknown) {

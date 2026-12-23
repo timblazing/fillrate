@@ -12,6 +12,14 @@ describe("CSV import preview", () => {
     expect(result.document?.locations[0].coordinate_source).toBe("imported");
     expect(result.document?.orders[0].customer_id).toBe("customer-1");
   });
+  it("rejects more orders than a scenario can hold before saving", () => {
+    const [header, row] = base.ordersCsv.split("\n");
+    const rows = Array.from({ length: 5001 }, (_, i) => row.replace("L-1", `L-${i + 1}`).replace(row.split(",")[0], `O-${i + 1}`));
+    const result = preview([header, ...rows].join("\n"));
+    expect(result.valid).toBe(false);
+    expect(result.errors.map(e => e.message)).toEqual([expect.stringContaining("up to 5,000 orders")]);
+    expect(preview([header, ...rows.slice(1)].join("\n")).errors).toEqual([]);
+  });
   it("parses exact decimals and refuses precision loss, exponents, negatives and overflow", () => {
     expect(parseExactHundredths("0.29")).toBe(29);
     expect(parseExactHundredths("90071992547409.91")).toBe(Number.MAX_SAFE_INTEGER);

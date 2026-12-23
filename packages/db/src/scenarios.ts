@@ -2,10 +2,33 @@ import { randomUUID } from "node:crypto";
 import { parseContract, type ScenarioDocument, type Snapshot } from "@fillrate/contracts";
 import { canonical, OPERATOR, type Store } from "./index";
 
+const MAX_ORDERS = 5000;
+/** What each check in this file tells the user. Contract errors list the fields that failed. */
+const MESSAGES: Record<string, string> = {
+  too_many_orders: `A scenario can hold up to ${MAX_ORDERS.toLocaleString("en-US")} orders. Split this one into smaller scenarios.`,
+  invalid_scenario_limits: "A scenario needs a name of 1–200 characters and at most 10,000 locations.",
+  duplicate_id: "Order, line, location and product IDs must be unique.",
+  invalid_order_reference_or_date: "Every order needs a listed location and a valid YYYY-MM-DD date.",
+  invalid_product_reference: "An order line names a product that is not in the scenario.",
+  invalid_inventory_reference: "The inventory names a product that is not in the scenario.",
+  incomplete_coordinate: "A location needs both a latitude and a longitude, or neither.",
+  invalid_metadata: "Check the planning date.",
+  invalid_author: "Enter a display name (1–100 characters).",
+  scenario_too_large: "This scenario is larger than the 8 MB limit.",
+};
+/** A readable message for a rejected scenario, or null when the error is something else. */
+export function scenarioMessage(error: unknown): string | null {
+  if (!(error instanceof Error)) return null;
+  const contract = "invalid_ScenarioDocument: ";
+  if (error.message.startsWith(contract)) return `Some scenario values are missing or not allowed: ${error.message.slice(contract.length, contract.length + 300)}`;
+  return Object.hasOwn(MESSAGES, error.message) ? MESSAGES[error.message] : null;
+}
+
 export type ScenarioMetadata = { timezone: string; planningDate: string; browserId: string };
 export function validateScenario(input: unknown): ScenarioDocument {
   const doc = parseContract("ScenarioDocument", input);
-  if (!doc.name.trim() || doc.name.length > 200 || doc.orders.length > 5000 || doc.locations.length > 10000) throw new Error("invalid_scenario_limits");
+  if (doc.orders.length > MAX_ORDERS) throw new Error("too_many_orders");
+  if (!doc.name.trim() || doc.name.length > 200 || doc.locations.length > 10000) throw new Error("invalid_scenario_limits");
   const unique = (ids: string[]) => { if (new Set(ids).size !== ids.length) throw new Error("duplicate_id"); };
   unique(doc.orders.map(x => x.id)); unique(doc.locations.map(x => x.id)); unique(doc.products.map(x => x.id));
   unique(doc.orders.flatMap(x => x.lines.map(l => l.id))); unique(doc.inventory.map(x => x.product_id));

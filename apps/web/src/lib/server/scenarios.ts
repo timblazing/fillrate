@@ -22,7 +22,8 @@ export async function boundedJson(request: Request, limit = 10 * 1024 * 1024) {
     if (size > limit) { await reader.cancel(); throw new ApiError(413, "body_too_large", `Request exceeds ${limit / 1024 / 1024} MiB.`); }
     chunks.push(value);
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw new ApiError(400, "invalid_json", "The request is not valid JSON."); }
 }
 export function createScenarioRun(store: Store, versionId: string, rawSettings: unknown) {
   const ownerId = assertOwnVersion(store, versionId);
