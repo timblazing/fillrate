@@ -8,6 +8,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { MapTile, Tile } from "@/components/app/blocks"
 import { PageTitle } from "@/components/app/page"
 import { JobStatusBadge } from "@/components/lab/job-status"
 import { usePolled } from "@/hooks/use-polled"
@@ -120,10 +121,10 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
             <Switch checked={repaired} onCheckedChange={setRepaired} /> After diameter repair
           </label>
         </div>
-        <div className="bg-card rounded-xl border p-3">
+        <Tile bodyClassName="p-3">
           <KElbowChart rows={summary.per_k} chosen={k} onChoose={setK} repaired={repaired} />
-        </div>
-        <div className="bg-card overflow-x-auto rounded-xl border">
+        </Tile>
+        <Tile>
           <Table>
             <TableHeader>
               <TableRow>
@@ -152,9 +153,9 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
               ))}
             </TableBody>
           </Table>
-        </div>
+        </Tile>
         {summary.h3.length > 0 && (
-          <div className="bg-card overflow-x-auto rounded-xl border">
+          <Tile>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -178,7 +179,7 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
               </TableBody>
             </Table>
             <p className="text-muted-foreground border-t px-3 py-2 text-xs">H3 cells are a fixed grid: the same coordinates always give the same groups. That is not evidence of better clustering.</p>
-          </div>
+          </Tile>
         )}
       </div>
 
@@ -191,10 +192,10 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
             </div>
           </div>
         </div>
-        <div className="h-[360px] overflow-hidden rounded-xl border sm:h-[440px]">
+        <MapTile bodyClassName="h-[360px] sm:h-[440px]">
           <ExplorerMap summary={summary} repaired={repaired} />
-        </div>
-        <div className="bg-card flex flex-wrap items-end gap-3 rounded-xl border p-3">
+        </MapTile>
+        <Tile bodyClassName="flex-row flex-wrap items-end gap-3 p-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="explorer-seed">k-means seed</Label>
             <select id="explorer-seed" className="bg-background h-9 rounded-md border px-3 text-sm" value={seed} onChange={(e) => setSeed(Number(e.target.value))}>
@@ -220,7 +221,7 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
               {imported ? <Check aria-hidden /> : <Play aria-hidden />} Use this k
             </Button>
           </div>
-        </div>
+        </Tile>
       </div>
     </div>
   )

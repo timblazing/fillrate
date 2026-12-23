@@ -4,6 +4,7 @@ import { FlaskConical } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { Tile } from "@/components/app/blocks"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -138,7 +139,7 @@ export function SweepBuilder({ initialK, limit, versionId, example, base = {}, o
   )
 
   return (
-    <div className="bg-card flex flex-col gap-4 rounded-xl border p-4">
+    <Tile label="New sweep" bodyClassName="gap-4 p-4">
       <div className="flex min-w-0 flex-col gap-1.5 sm:max-w-sm">
         <Label htmlFor="sweep-name">Name</Label>
         <Input id="sweep-name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -197,6 +198,6 @@ export function SweepBuilder({ initialK, limit, versionId, example, base = {}, o
           </ul>
         </div>
       )}
-    </div>
+    </Tile>
   )
 }

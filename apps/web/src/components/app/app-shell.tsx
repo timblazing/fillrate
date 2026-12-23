@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Fragment, type ReactNode } from "react"
+import { type CSSProperties, Fragment, type ReactNode } from "react"
 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
@@ -21,14 +21,13 @@ export function crumbsFor(pathname: string): Crumb[] {
     case "scenarios":
       return [{ label: "Scenarios" }]
     case "runs":
-      if (!id) return [{ label: "Scenarios", href: "/scenarios" }, { label: "Pipeline runs" }]
+      if (!id) return [{ label: "Runs" }]
       return [
-        { label: "Scenarios", href: "/scenarios" },
-        { label: "Pipeline runs", href: "/runs" },
+        { label: "Runs", href: "/runs" },
         ...(sub === "sheet" ? [{ label: `Run ${short(id)}`, href: `/runs/${id}` }, { label: "Shipment sheets" }] : [{ label: `Run ${short(id)}` }]),
       ]
     case "explore":
-      return [{ label: "Scenarios", href: "/scenarios" }, { label: "k explorer" }]
+      return [{ label: "Runs", href: "/runs" }, { label: "k explorer" }]
     case "experiments":
       return id ? [{ label: "Experiments", href: "/experiments" }, { label: `Sweep ${short(id)}` }] : [{ label: "Experiments" }]
     default:
@@ -44,13 +43,13 @@ export function crumbsFor(pathname: string): Crumb[] {
 export function AppShell({ defaultOpen = true, children }: { defaultOpen?: boolean; children: ReactNode }) {
   const crumbs = crumbsFor(usePathname())
   return (
-    <SidebarProvider defaultOpen={defaultOpen} className="print:block print:min-h-0 print:bg-transparent print:[&>[data-slot=sidebar]]:hidden">
+    <SidebarProvider defaultOpen={defaultOpen} style={{ "--sidebar-width": "14rem" } as CSSProperties} className="print:block print:min-h-0 print:bg-transparent print:[&>[data-slot=sidebar]]:hidden">
       <AppSidebar />
       <div
         data-slot="sidebar-inset"
         className="bg-background relative flex w-full min-w-0 flex-1 flex-col"
       >
-        <header className="bg-background/80 sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b px-4 backdrop-blur-md print:hidden">
+        <header className="bg-background/80 sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b px-4 backdrop-blur-md print:hidden">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
           <Breadcrumb className="min-w-0">

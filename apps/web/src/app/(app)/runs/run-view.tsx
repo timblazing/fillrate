@@ -6,6 +6,7 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react"
 
+import { MapTile, StatStrip, Tile } from "@/components/app/blocks"
 import { PageTitle } from "@/components/app/page"
 import { isActive } from "@fillrate/db/status"
 
@@ -14,7 +15,6 @@ import { usePolled } from "@/hooks/use-polled"
 import { StepsPanel } from "@/components/lab/pipeline-stages"
 import { CoordinateSourceFlag } from "@/components/lab/provenance-badge"
 import { ClusterSwatch, TruckTag } from "@/components/lab/route-swatch"
-import { StatTile } from "@/components/lab/stat-tile"
 import { type StockRow, StockTable } from "@/components/lab/stock-table"
 import { FillBandLegend, FillPercent, ShipmentFill, TrailerFill } from "@/components/lab/trailer-fill"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -184,7 +184,7 @@ function Progress({ run }: { run: PipelineDetail }) {
   }, [])
   const seconds = now === null ? 0 : Math.max(0, Math.round((now - run.created_at) / 1_000))
   return (
-    <div className="bg-card flex items-center gap-3 rounded-xl border p-4 text-sm" role="status">
+    <div className="bg-card flex items-center gap-3 rounded-xl border px-4 py-3 text-sm" role="status">
       <Loader className="text-info size-4 animate-spin motion-reduce:animate-none" aria-hidden />
       {run.status === "queued" ? "Waiting for the earlier runs to finish…" : "Solving…"}
       <span className="text-muted-foreground tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
@@ -209,7 +209,8 @@ function CompletedSteps({ summary }: { summary: RunSummary }) {
     ["Summary", formatMoney(t.planned_cents, { compact: true }), "planned revenue"],
   ]
   return (
-    <ol className="bg-card grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border p-4 sm:grid-cols-4 lg:grid-cols-8" aria-label="Pipeline steps">
+    <Tile>
+    <ol className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 sm:grid-cols-4 lg:grid-cols-8" aria-label="Pipeline steps">
       {steps.map(([label, value, detail]) => (
         <li key={label} className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-medium">
@@ -221,6 +222,7 @@ function CompletedSteps({ summary }: { summary: RunSummary }) {
         </li>
       ))}
     </ol>
+    </Tile>
   )
 }
 
@@ -256,27 +258,29 @@ export function Results({ summary, runId, geo, compact = false, activeTab, onTab
       <ValidityAlert summary={summary} unplannedPieces={unplannedPieces} />
 
       {/* Revenue leads (design review `results.judge`): planned revenue, then trailer fill, then tightness. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))]">
-        <div className="bg-card col-span-2 flex flex-col gap-2 rounded-xl border p-4 lg:col-span-1">
-          <span className="text-muted-foreground text-xs font-medium">Planned revenue</span>
-          <span className="text-3xl font-semibold tracking-tight tabular-nums">{formatMoney(t.planned_cents)}</span>
-          <div className="bg-muted flex h-2 overflow-hidden rounded-full" role="img" aria-label="Planned, allocated and ordered amounts">
-            <span className="bg-foreground" style={{ width: `${((t.planned_cents / Math.max(1, t.ordered_cents)) * 100).toFixed(2)}%` }} />
-            <span className="bg-foreground/35" style={{ width: `${(((t.allocated_cents - t.planned_cents) / Math.max(1, t.ordered_cents)) * 100).toFixed(2)}%` }} />
-          </div>
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {formatMoney(t.allocated_cents, { compact: true })} allocated · {formatMoney(t.ordered_cents, { compact: true })} ordered
-          </span>
-        </div>
-        <StatTile label="Shipments" value={formatCount(t.trucks)} footnote={<BoundsNote total={t.capacity_lower_bound} perCluster={t.sum_cluster_lower_bounds} trucks={t.trucks} />} />
-        <StatTile
-          label="Trailer fill"
-          value={t.avg_fill == null ? "n/a" : formatPercent(t.avg_fill)}
-          footnote={t.min_fill == null ? undefined : `Lowest ${formatPercent(t.min_fill)} · ${lowCount} under ${formatPercent(FILL_LOW)}`}
-        />
-        <StatTile label="Loaded miles" value={miles(t.loaded_distance_m)} footnote={travelBasis(summary.travel, summary.settings.travel_circuity).note} />
-        <StatTile label="Clusters" value={formatCount(summary.clustering.effective_cluster_count)} footnote={strategyLabel(summary)} />
-      </div>
+      <StatStrip
+        stats={[
+          {
+            label: "Planned revenue",
+            value: formatMoney(t.planned_cents),
+            chart: (
+              <div className="bg-muted flex h-1.5 overflow-hidden rounded-full" role="img" aria-label="Planned, allocated and ordered amounts">
+                <span className="bg-primary" style={{ width: `${((t.planned_cents / Math.max(1, t.ordered_cents)) * 100).toFixed(2)}%` }} />
+                <span className="bg-primary/35" style={{ width: `${(((t.allocated_cents - t.planned_cents) / Math.max(1, t.ordered_cents)) * 100).toFixed(2)}%` }} />
+              </div>
+            ),
+            foot: `${formatMoney(t.allocated_cents, { compact: true })} allocated · ${formatMoney(t.ordered_cents, { compact: true })} ordered`,
+          },
+          { label: "Shipments", value: formatCount(t.trucks), foot: <BoundsNote total={t.capacity_lower_bound} perCluster={t.sum_cluster_lower_bounds} trucks={t.trucks} /> },
+          {
+            label: "Trailer fill",
+            value: t.avg_fill == null ? "n/a" : formatPercent(t.avg_fill),
+            foot: t.min_fill == null ? undefined : `Lowest ${formatPercent(t.min_fill)} · ${lowCount} under ${formatPercent(FILL_LOW)}`,
+          },
+          { label: "Loaded miles", value: miles(t.loaded_distance_m), foot: travelBasis(summary.travel, summary.settings.travel_circuity).note },
+          { label: "Clusters", value: formatCount(summary.clustering.effective_cluster_count), foot: strategyLabel(summary) },
+        ]}
+      />
 
       <PreflightNotes summary={summary} />
 
@@ -303,9 +307,9 @@ export function Results({ summary, runId, geo, compact = false, activeTab, onTab
         <TabsPanel value="map" className="pt-3">
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="flex flex-col gap-2">
-              <div className="h-[360px] overflow-hidden rounded-xl border sm:h-[440px] xl:h-auto xl:min-h-[480px] xl:flex-1">
+              <MapTile className="xl:flex-1" bodyClassName="h-[360px] sm:h-[440px] xl:h-auto xl:min-h-[480px]">
                 <RunMap summary={summary} cluster={cluster} truck={truck} onSelectCluster={setCluster} h3Resolution={hexes ? 5 : null} road={road} />
-              </div>
+              </MapTile>
               <RoadGeometryStatus geo={geo} summary={summary} truckId={truck} />
               <label title="Resolution 5 cells shaded by stop count. Display only; does not change clusters." className="text-muted-foreground flex items-center gap-2 text-xs">
                 <Switch checked={hexes} onCheckedChange={setHexes} />
@@ -393,7 +397,7 @@ function PreflightNotes({ summary }: { summary: RunSummary }) {
   const found = summary.preflight ?? []
   if (!found.length) return null
   return (
-    <div className="bg-card rounded-xl border p-3 text-sm">
+    <Tile label="Preflight" bodyClassName="px-4 py-3 text-sm">
       <div className="mb-1.5 flex flex-wrap items-baseline gap-2">
         <span className="font-medium">Preflight</span>
         <span className="text-muted-foreground text-xs">These checks were set to warn for this run, so it ran; each is recorded in the settings snapshot.</span>
@@ -409,14 +413,14 @@ function PreflightNotes({ summary }: { summary: RunSummary }) {
           </li>
         ))}
       </ul>
-    </div>
+    </Tile>
   )
 }
 
 function ClusterTable({ summary, cluster, onSelect, onShowShipments }: { summary: RunSummary; cluster: string | null; onSelect: (id: string | null) => void; onShowShipments: () => void }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="overflow-x-auto rounded-xl border">
+      <Tile>
         <Table>
           <TableHeader>
             <TableRow>
@@ -471,7 +475,7 @@ function ClusterTable({ summary, cluster, onSelect, onShowShipments }: { summary
             ))}
           </TableBody>
         </Table>
-      </div>
+      </Tile>
       <div className="flex flex-wrap items-center gap-3 px-1">
         <FillBandLegend />
         <Button size="xs" variant="ghost" className="ml-auto" onClick={onShowShipments}>
@@ -532,9 +536,10 @@ function ShipmentTable({
         )}
         <FillBandLegend className="ml-auto" />
       </div>
+      <Tile>
       <Table
         className="min-w-[48rem]"
-        render={<div className="relative w-full overflow-x-auto rounded-xl border focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2" role="region" aria-label="Shipment results table" tabIndex={0} />}
+        render={<div className="relative w-full overflow-x-auto focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-2" role="region" aria-label="Shipment results table" tabIndex={0} />}
       >
           <TableHeader>
             <TableRow>
@@ -585,6 +590,7 @@ function ShipmentTable({
             ))}
           </TableBody>
       </Table>
+      </Tile>
       {rows.length > SHIPMENT_PAGE_SIZE && (
         <nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Shipment pages">
           <span className="text-muted-foreground text-xs tabular-nums" role="status" aria-live="polite">
@@ -616,7 +622,7 @@ function ShipmentTable({
 function ShipmentDetail({ summary, truck, index, cluster, runId }: { summary: RunSummary; truck: RunSummary["trucks"][number]; index: number; cluster: number; runId: string | null }) {
   const labels = new Map(summary.locations.map((l) => [l.id, l.label]))
   return (
-    <section className="bg-card space-y-3 rounded-xl border p-4" aria-label={`${shipmentLabel(index)} detail`}>
+    <Tile label={`${shipmentLabel(index)} detail`} bodyClassName="gap-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-medium">{shipmentLabel(index)}</h3>
         <TruckTag id={truck.id} cluster={cluster} className="text-muted-foreground" />
@@ -652,7 +658,7 @@ function ShipmentDetail({ summary, truck, index, cluster, runId }: { summary: Ru
         ))}
       </ol>
       <p className="text-muted-foreground text-[11px]">Open route: no return to the depot.</p>
-    </section>
+    </Tile>
   )
 }
 
@@ -676,7 +682,8 @@ function UnshippedTable({ summary }: { summary: RunSummary }) {
   const rows = summary.unplanned.filter((u) => !group || reasonGroup[u.reason] === group)
   return (
     <div className="flex flex-col gap-3">
-      <div className={cn("grid gap-2", groups.length > 4 ? "grid-cols-2 lg:grid-cols-5" : "grid-cols-2 lg:grid-cols-4")}>
+      <Tile>
+      <div className={cn("bg-border grid gap-px", groups.length > 4 ? "grid-cols-2 lg:grid-cols-5" : "grid-cols-2 lg:grid-cols-4")}>
         {groups.map((g) => {
           const x = totals.get(g.id)
           return (
@@ -688,12 +695,12 @@ function UnshippedTable({ summary }: { summary: RunSummary }) {
               title={g.hint}
               onClick={() => setGroup(group === g.id ? null : g.id)}
               className={cn(
-                "bg-card hover:bg-muted/50 focus-visible:ring-ring/50 space-y-1 rounded-xl border p-3 text-left transition-colors outline-none focus-visible:ring-2 disabled:opacity-50",
-                group === g.id && "border-foreground/40 bg-muted"
+                "bg-card hover:bg-(--row-hover) focus-visible:ring-ring space-y-1 px-4 py-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:text-subtle-foreground disabled:pointer-events-none",
+                group === g.id && "bg-muted hover:bg-muted"
               )}
             >
               <div className="text-xs font-medium">{g.label}</div>
-              <div className="text-lg font-semibold tracking-tight tabular-nums">{formatMoney(x?.amount ?? 0, { compact: true })}</div>
+              <div className="text-lg tracking-tight tabular-nums">{formatMoney(x?.amount ?? 0, { compact: true })}</div>
               <div className="text-muted-foreground text-[11px] tabular-nums">
                 {formatCount(x?.lines ?? 0)} lines · {formatCount(x?.pieces ?? 0)} pcs
               </div>
@@ -701,7 +708,8 @@ function UnshippedTable({ summary }: { summary: RunSummary }) {
           )
         })}
       </div>
-      <div className="overflow-x-auto rounded-xl border">
+      </Tile>
+      <Tile>
         <Table render={<div role="region" aria-label="Unshipped lines table" tabIndex={0} className="outline-none focus-visible:ring-2 focus-visible:ring-ring/50" />}>
           <TableHeader>
             <TableRow>
@@ -740,7 +748,7 @@ function UnshippedTable({ summary }: { summary: RunSummary }) {
             })}
           </TableBody>
         </Table>
-      </div>
+      </Tile>
     </div>
   )
 }
@@ -812,8 +820,8 @@ function Provenance({ summary }: { summary: RunSummary }) {
     ["Versions", Object.entries(summary.versions).map(([k, v]) => `${k} ${v}`).join(" · ")],
   ]
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl border p-4 text-sm">
+    <Tile className="max-w-4xl">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 p-4 text-sm">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-muted-foreground">{k}</dt>
@@ -827,6 +835,6 @@ function Provenance({ summary }: { summary: RunSummary }) {
           </div>
         ))}
       </dl>
-    </div>
+    </Tile>
   )
 }

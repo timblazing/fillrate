@@ -5,6 +5,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Download, Star, X } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 
+import { EmptyNote, Tile } from "@/components/app/blocks"
 import { PageTitle } from "@/components/app/page"
 import { JobStatusDot } from "@/components/lab/job-status"
 import { usePolled } from "@/hooks/use-polled"
@@ -12,6 +13,7 @@ import { FillPercent } from "@/components/lab/trailer-fill"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { toastManager } from "@/components/ui/toast"
 import { BEST_TRADEOFF, BEST_TRADEOFF_HINT } from "@/lib/copy"
 import type { ExperimentDetail } from "@/lib/server/experiments"
@@ -74,47 +76,49 @@ export function ExperimentView({ initial, imported }: { initial: ExperimentDetai
         </div>
       </div>
 
-      <section aria-label="Ranked options" className="grid gap-3 sm:grid-cols-3">
+      <Tile label="Ranked options">
         {top.length === 0 ? (
-          <p className="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm sm:col-span-3">
+          <EmptyNote>
             {finished < detail.runs.length ? "Ranking appears as valid, complete runs finish." : "No valid, complete plan in this cohort to rank."}
-          </p>
+          </EmptyNote>
         ) : (
-          top.slice(0, 6).map((r) => (
-            <Link key={r.id} href={`/runs/${r.id}`} className="bg-card hover:bg-muted/40 flex flex-col gap-1 rounded-xl border p-4 transition-colors">
+          <div className="bg-border grid gap-px sm:auto-cols-fr sm:grid-flow-col">
+          {top.slice(0, 6).map((r) => (
+            <Link key={r.id} href={`/runs/${r.id}`} className="bg-card hover:bg-(--row-hover) focus-visible:ring-ring flex flex-col gap-1 px-4 py-3.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset">
               <span className="text-muted-foreground text-xs font-medium">{r.label}{top.filter((x) => x.rank === r.rank).length > 1 ? " (tie)" : ""}</span>
-              <span className="text-2xl font-semibold tracking-tight tabular-nums">{formatMoney(r.metrics!.planned_cents!)}</span>
+              <span className="text-2xl/8 tracking-[-0.02em]">{formatMoney(r.metrics!.planned_cents!)}</span>
               <span className="text-muted-foreground text-xs tabular-nums">
                 {formatCount(r.metrics!.trucks!)} shipments · {formatMiles(r.metrics!.loaded_distance_m! / MI)} loaded
               </span>
               <span className="flex flex-wrap gap-1 font-mono text-[11px]">{Object.entries(r.varied).map(([k, v]) => <Badge key={k} variant="outline" size="sm">{k} {String(v)}</Badge>)}</span>
             </Link>
-          ))
+          ))}
+          </div>
         )}
-      </section>
+      </Tile>
 
       <Ordering detail={detail} onSave={save} label={label} />
 
-      <div className="bg-card overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-[64rem] text-sm">
-          <thead>
-            <tr className="text-muted-foreground border-b text-xs">
-              <th className="px-3 py-2 text-left font-medium">Rank</th>
-              <th className="w-6" aria-label={BEST_TRADEOFF} />
-              <th className="px-2 py-2 text-left font-medium">Run</th>
+      <Tile>
+        <Table className="min-w-[64rem]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Rank</TableHead>
+              <TableHead className="w-6" aria-label={BEST_TRADEOFF} />
+              <TableHead>Run</TableHead>
               {COLUMNS.map((k) => (
-                <th key={k} className="px-3 py-2 text-right font-medium whitespace-nowrap" title={`${detail.metrics[k].direction === "max" ? "Higher" : "Lower"} is better`}>
+                <TableHead key={k} className="text-right" title={`${detail.metrics[k].direction === "max" ? "Higher" : "Lower"} is better`}>
                   {detail.metrics[k].label}
-                </th>
+                </TableHead>
               ))}
-              <th className="px-3 py-2 text-right font-medium whitespace-nowrap" title="ceil(load ÷ trailer) overall and summed per cluster">Lower bounds</th>
-            </tr>
-          </thead>
-          <tbody>
+              <TableHead className="text-right" title="ceil(load ÷ trailer) overall and summed per cluster">Lower bounds</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((r) => <RunRow key={r.id} r={r} best={top[0] && r.rank != null && r.signature === top[0].signature ? top[0] : null} />)}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </Tile>
       <p className="text-muted-foreground max-w-3xl text-xs text-pretty">
         Small grey figures show each ranked run&apos;s difference from the Best option in the same cohort. Sweeps have no cancel control: a running sweep finishes or fails per run, and each queued or running run can be cancelled from its own page.
       </p>
@@ -130,10 +134,10 @@ export function ExperimentView({ initial, imported }: { initial: ExperimentDetai
 
 function RunRow({ r, best }: { r: Row; best: Row | null }) {
   return (
-    <tr className={cn("border-b last:border-0", r.non_dominated && "bg-[color-mix(in_oklch,var(--success)_5%,transparent)]")}>
-      <td className="px-3 py-2 text-xs whitespace-nowrap">{r.label ? <span className="font-medium">{r.label}</span> : r.rank ? `#${r.rank}` : <span className="text-muted-foreground">{r.reason}</span>}</td>
-      <td>{r.non_dominated && <span title={BEST_TRADEOFF_HINT} className="inline-flex"><Star className="text-success-foreground size-3.5 fill-current" aria-label={BEST_TRADEOFF} /></span>}</td>
-      <td className="px-2 py-2">
+    <TableRow className={cn(r.non_dominated && "bg-[color-mix(in_oklch,var(--success)_5%,transparent)]")}>
+      <TableCell className="text-xs">{r.label ? <span className="font-medium">{r.label}</span> : r.rank ? `#${r.rank}` : <span className="text-muted-foreground">{r.reason}</span>}</TableCell>
+      <TableCell>{r.non_dominated && <span title={BEST_TRADEOFF_HINT} className="inline-flex"><Star className="text-success-foreground size-3.5 fill-current" aria-label={BEST_TRADEOFF} /></span>}</TableCell>
+      <TableCell>
         <div className="flex items-center gap-2">
           <JobStatusDot state={asRunStatus(r.status)} />
           <Link href={`/runs/${r.id}`} className="font-mono text-xs underline-offset-4 hover:underline">{r.id.slice(0, 8)}</Link>
@@ -144,15 +148,15 @@ function RunRow({ r, best }: { r: Row; best: Row | null }) {
           {Object.entries(r.varied).map(([k, v]) => <span key={k} className="bg-muted rounded px-1 py-px">{k} {String(v)}</span>)}
           {r.changed.map((c) => <span key={c} className="border-warning/60 text-warning-foreground rounded border border-dashed px-1 py-px">{c} · changed assumption</span>)}
         </div>
-      </td>
+      </TableCell>
       {COLUMNS.map((k) => (
-        <td key={k} className="px-3 py-2 text-right font-mono text-xs tabular-nums">
+        <TableCell key={k} className="text-right font-mono text-xs tabular-nums">
           {r.metrics?.[k] == null ? "–" : display[k](r.metrics[k]!)}
           {best && best.id !== r.id && best.metrics?.[k] != null && r.metrics?.[k] != null && <div className="text-muted-foreground text-[10px]">{delta(k, r.metrics[k]!, best.metrics[k]!)}</div>}
-        </td>
+        </TableCell>
       ))}
-      <td className="px-3 py-2 text-right font-mono text-xs tabular-nums">{r.capacity_lower_bound == null ? "–" : `${r.capacity_lower_bound} / ${r.sum_cluster_lower_bounds}`}</td>
-    </tr>
+      <TableCell className="text-right font-mono text-xs tabular-nums">{r.capacity_lower_bound == null ? "–" : `${r.capacity_lower_bound} / ${r.sum_cluster_lower_bounds}`}</TableCell>
+    </TableRow>
   )
 }
 
@@ -170,9 +174,9 @@ function Ordering({ detail, onSave, label }: {
   const dirty = JSON.stringify([order, vector, cohort]) !== JSON.stringify([detail.comparison.order, detail.comparison.vector, detail.comparison.cohort])
   const move = (i: number, d: -1 | 1) => setOrder((o) => { const n = [...o]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n })
   return (
-    <section aria-label="Ranking order" className="bg-card grid gap-4 rounded-xl border p-4 lg:grid-cols-3">
+    <Tile label="Ranking order" bodyClassName="grid gap-4 p-4 lg:grid-cols-3">
       <div className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">Ranking order</h2>
+        <h2 className="text-sm font-medium">Ranking order</h2>
         <ol className="flex flex-col gap-1 text-sm">
           {order.map((k, i) => (
             <li key={k} className="flex items-center gap-1">
@@ -190,7 +194,7 @@ function Ordering({ detail, onSave, label }: {
         </select>
       </div>
       <div className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">{BEST_TRADEOFF} uses</h2>
+        <h2 className="text-sm font-medium">{BEST_TRADEOFF} uses</h2>
         {keys.map((k) => (
           <label key={k} className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={vector.includes(k)} onChange={(e) => setVector(e.target.checked ? [...vector, k] : vector.filter((x) => x !== k))} />
@@ -210,6 +214,6 @@ function Ordering({ detail, onSave, label }: {
         <p className="text-muted-foreground text-xs">Only valid, complete plans with the same demand, stock, eligibility, mileage measure and leg limit are ranked together. Ties at the declared rounding share a rank.</p>
         <Button size="sm" className="self-start" disabled={!dirty || vector.length === 0} loading={saving} onClick={async () => { setSaving(true); await onSave({ order, vector, cohort }); setSaving(false) }}>Save comparison</Button>
       </div>
-    </section>
+    </Tile>
   )
 }

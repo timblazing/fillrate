@@ -6,18 +6,13 @@ import { AnchoredToastProvider, ToastProvider } from "@/components/ui/toast"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import "./globals.css"
 
-const geistSans = localFont({
-  src: "./fonts/Geist-Latin.woff2",
-  variable: "--font-geist-sans",
-  weight: "100 900",
-  style: "normal",
-  display: "swap",
-})
-
-const dmSans = localFont({
-  src: "./fonts/DMSans-500-Latin.woff2",
-  variable: "--font-dm-sans",
-  weight: "500",
+const monaSans = localFont({
+  src: [
+    { path: "./fonts/MonaSans-400-Latin.woff2", weight: "400" },
+    { path: "./fonts/MonaSans-500-Latin.woff2", weight: "500" },
+    { path: "./fonts/MonaSans-600-Latin.woff2", weight: "600" },
+  ],
+  variable: "--font-mona-sans",
   style: "normal",
   display: "swap",
 })
@@ -44,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${dmSans.variable} h-full antialiased`}
+      className={`${monaSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>

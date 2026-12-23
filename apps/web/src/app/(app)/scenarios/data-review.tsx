@@ -31,7 +31,7 @@ export function DataReviewPanel({ review }: { review: DataReview }) {
   if (review.zeroPieceLines) notes.push([`${plural(review.zeroPieceLines, "line")} order zero pieces.`, "info"])
   if (review.zeroValueLines) notes.push([`${plural(review.zeroValueLines, "line")} have a zero net value.`, "info"])
   return (
-    <div className="flex flex-col gap-3 rounded-xl border p-4 text-sm" aria-label="Data review">
+    <div className="flex flex-col gap-3 rounded-lg border p-4 text-sm" aria-label="Data review">
       <h3 className="font-medium">Data review</h3>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-6">
         {([["Orders", review.orders], ["Lines", review.lines], ["Customers", review.customers], ["Products", review.products], ["Stops", review.locations], ["Corrected by hand", review.corrected]] as const).map(([label, n]) => (
@@ -86,7 +86,7 @@ export function GeocodePanel({ capabilities, review, job, busy, onStart }: {
   const running = !!job && isActive(job.status)
   const report = job?.status === "succeeded" ? job.report : null
   return (
-    <div className="flex flex-col gap-3 rounded-xl border p-4 text-sm" aria-label="Resolve addresses">
+    <div className="flex flex-col gap-3 rounded-lg border p-4 text-sm" aria-label="Resolve addresses">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium">Resolve addresses</h3>
         <span className="text-muted-foreground text-xs">
@@ -175,7 +175,7 @@ export function CoordinateReview({ doc, canFind, busy, undoLabel, onPlace, onAxi
       </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-2">
-          <div className="overflow-x-auto rounded-xl border">
+          <div className="overflow-hidden rounded-lg border">
             <Table>
               <TableHeader><TableRow><TableHead>Location</TableHead><TableHead>Latitude</TableHead><TableHead>Longitude</TableHead><TableHead>Source</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>
@@ -220,7 +220,7 @@ export function CoordinateReview({ doc, canFind, busy, undoLabel, onPlace, onAxi
             <Button size="sm" variant="outline" disabled={(page + 1) * 25 >= rows.length} onClick={() => setPage(page + 1)}>Next</Button>
           </div>
         </div>
-        <div className="h-[360px] overflow-hidden rounded-xl border xl:h-auto xl:min-h-[420px]">
+        <div className="h-[360px] overflow-hidden rounded-lg border xl:h-auto xl:min-h-[420px]">
           <CoordinateMap depot={doc.depot} locations={doc.locations} selected={selected} placing={placing} onSelect={select} onPlace={(id, lat, lon) => { onPlace(id, lat, lon); setPlacing(false) }} />
         </div>
       </div>

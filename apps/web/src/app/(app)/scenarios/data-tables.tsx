@@ -34,7 +34,7 @@ export function DataTables({
   const headers = tab === "orders" ? ["Order", "Date", "Product", "Pieces", "Value / piece ($)", "Feet / piece"] : ["Product", "Available pieces"]
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="overflow-hidden rounded-lg border">
         <Table>
           <TableHeader>
             <TableRow>
