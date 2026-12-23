@@ -5,9 +5,9 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Vendored coss/shadcn/mapcn/bklit registry code: keep it identical to upstream so CLI updates stay clean.
+  // Vendored coss/shadcn/mapcn registry code: keep it identical to upstream so CLI updates stay clean.
   {
-    files: ["src/components/ui/**", "src/components/charts/**", "src/hooks/**"],
+    files: ["src/components/ui/**", "src/hooks/**"],
     rules: {
       "react-hooks/refs": "off",
       "react-hooks/set-state-in-effect": "off",

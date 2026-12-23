@@ -23,7 +23,6 @@
   "menuAccent": "subtle",
   "registries": {
     "@mapcn": "https://mapcn.dev/r/{name}.json",
-    "@bklit": "https://bklit.com/r/{name}.json",
     "@coss": "https://coss.com/ui/r/{name}.json"
   }
 }
