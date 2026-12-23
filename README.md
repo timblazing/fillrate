@@ -20,7 +20,7 @@ When stock is short and trucks are finite, Fillrate answers three questions for 
 3. **Build loads** in each cluster with [PyVRP](https://pyvrp.org/): linear feet as capacity, open routes (no return leg), at most 500 miles per drive, optional delivery time windows. Fewest trucks first, then fewest miles.
 4. **Validate and compare.** Revenue, trailer fill, truck count and miles per run, cluster and shipment, with stops counted once even when an oversize stop is split across trucks; side-by-side comparison across runs and sweeps.
 
-Distances are straight-line miles × a circuity factor (default 1.2). Roads never feed the optimizer; you can draw a shipment's road path from the public Valhalla server for display (routing © Valhalla / FOSSGIS, data © OpenStreetMap contributors).
+Distances are straight-line miles × a circuity factor (default 1.2). Roads never feed the optimizer; opening a shipment draws its road path from the public Valhalla server for display (routing © Valhalla / FOSSGIS, data © OpenStreetMap contributors).
 
 ## Screenshots
 

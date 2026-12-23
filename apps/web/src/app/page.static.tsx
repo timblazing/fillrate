@@ -12,8 +12,6 @@ const REPO_URL = "https://github.com/timblazing/fillrate"
 
 export const metadata: Metadata = {
   title: "Fillrate · Plan fuller truckloads",
-  description:
-    "An open-source planning workbench for allocating limited inventory, grouping delivery stops, and building truckloads with PyVRP.",
 }
 
 const questions = [
@@ -30,7 +28,7 @@ const questions = [
   {
     question: "How are travel distances calculated?",
     answer:
-      "The default is an estimated distance based on straight-line distance and a configurable circuity factor. Fillrate labels estimated travel clearly. Roads never feed the optimizer; you can optionally draw a selected shipment's road path and road miles on the map from the public Valhalla server (display only, with OpenStreetMap credit).",
+      "The default is an estimated distance based on straight-line distance and a configurable circuity factor. Fillrate labels estimated travel clearly. Roads never feed the optimizer; opening a shipment draws its road path and road miles from the public Valhalla server, for display only.",
   },
   {
     question: "Can I use my own orders and inventory?",

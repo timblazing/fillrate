@@ -31,8 +31,12 @@ const geistMono = localFont({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://fillrate.blasingame.dev"),
   title: "Fillrate",
-  description: "Private workbench for testing and comparing open-source PyVRP.",
+  description:
+    "An open-source planning workbench for allocating limited inventory, grouping delivery stops, and building truckloads with PyVRP.",
+  openGraph: { siteName: "Fillrate", type: "website" },
+  twitter: { card: "summary_large_image" },
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
