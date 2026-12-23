@@ -42,7 +42,7 @@ Distances are straight-line miles × a circuity factor (default 1.2). Roads neve
 
 ## Run it locally
 
-Local Fillrate is the full tool: single user, no account, scenarios and runs saved in SQLite. Keep real data here.
+Local Fillrate is the full tool: single user, no account, scenarios and runs saved in SQLite. It has no login, so it answers only on the computer running it. Keep real data here.
 
 Requires Node 24, [Bun](https://bun.sh), and [uv](https://docs.astral.sh/uv/) with Python 3.13:
 
