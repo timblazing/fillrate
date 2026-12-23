@@ -19,7 +19,7 @@ test("save conflicts preserve edits, branch preserves source version and old run
   const branch=saveScenario(store,{...input(),scenarioId:first.scenarioId,expectedVersionId:first.versionId,branch:true});
   expect(branch.scenarioId).not.toBe(first.scenarioId);
   expect(scenarioVersion(store,branch.scenarioId).parentVersionId).toBe(first.versionId);
-  const listed = scenarioList(store) as { id: string; branchedFrom: string | null; depotLabel: string; orderCount: number; createdAt: number }[];
+  const listed = scenarioList(store);
   expect(listed.find(x=>x.id===first.scenarioId)).toMatchObject({depotLabel: changed.document.depot.label, orderCount: changed.document.orders.length});
   expect(listed.find(x=>x.id===first.scenarioId)!.createdAt).toBeGreaterThan(0);
   expect(listed.find(x=>x.id===branch.scenarioId)?.branchedFrom).toBe(first.versionId);
@@ -37,4 +37,34 @@ test("invalid references, duplicate IDs, missing author and invalid dates do not
   expect(() => validateScenario(duplicated.document)).toThrow("duplicate_id");
   expect(() => saveScenario(store,{...input(),metadata:{...metadata,planningDate:"2026-02-30"}})).toThrow("invalid_metadata");
   expect(store.sqlite.prepare("SELECT count(*) n FROM scenarios").get()).toEqual({n:0});
+});
+test("deleting a scenario removes its versions, runs, sweeps and branches, and nothing else", () => {
+  const settings={schema_version:1 as const,document:{}};
+  const kept=saveScenario(store,input()), first=saveScenario(store,input());
+  const second=saveScenario(store,{...input(),scenarioId:first.scenarioId,expectedVersionId:first.versionId});
+  const renamed=input();renamed.document.name="Branch";
+  const branch=saveScenario(store,{...renamed,scenarioId:first.scenarioId,expectedVersionId:first.versionId,branch:true});
+  const nested=saveScenario(store,{...renamed,scenarioId:branch.scenarioId,expectedVersionId:branch.versionId,branch:true});
+  const keptRun=store.createRun(kept.versionId,settings);
+  const run=store.createRun(second.versionId,settings), branchRun=store.createRun(nested.versionId,settings);
+  const sweep=store.createExperiment({versionId:first.versionId,name:"k",spec:{},comparison:{},runs:[{settings,varied:{}}]});
+  const doomed=[run,branchRun,...sweep.runIds];
+  const listed=scenarioList(store);
+  expect(listed.find(x=>x.id===first.scenarioId)!.branches.map(b=>b.id).sort()).toEqual([branch.scenarioId,nested.scenarioId].sort());
+  expect(listed.find(x=>x.id===kept.scenarioId)!.branches).toEqual([]);
+
+  expect(() => store.deleteScenarios([first.scenarioId])).toThrow("active_work");
+  expect(scenarioList(store)).toHaveLength(4);
+
+  for (const id of doomed) store.cancelRun(id);
+  // A branch the user was not told about stops the delete.
+  expect(() => store.deleteScenarios([first.scenarioId],[first.scenarioId,branch.scenarioId])).toThrow("branches_changed");
+  expect(scenarioList(store)).toHaveLength(4);
+  expect(store.deleteScenarios([first.scenarioId],[first.scenarioId,branch.scenarioId,nested.scenarioId])).toEqual({scenarios:3,runs:3});
+  expect(scenarioList(store).map(x=>x.id)).toEqual([kept.scenarioId]);
+  expect(() => scenarioVersion(store,first.scenarioId,first.versionId)).toThrow("scenario_not_found");
+  for (const id of doomed) expect(store.runView(id)).toBeNull();
+  expect(store.experiment(sweep.id)).toBeNull();
+  expect(store.runView(keptRun)?.versionId).toBe(kept.versionId);
+  expect(store.sqlite.pragma("foreign_key_check")).toEqual([]);
 });

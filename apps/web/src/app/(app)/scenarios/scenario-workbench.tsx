@@ -16,6 +16,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { runDefaults as defaults, type ScenarioRunSettings } from "@/lib/run-defaults"
 import { SweepBuilder } from "../experiments/sweep-builder"
 import { USE_K_KEY } from "../explore/explorer-view"
+import { DeleteScenario } from "./delete-scenario"
 import { DataTables } from "./data-tables"
 import { CoordinateReview, DataReviewPanel, GeocodePanel } from "./data-review"
 import { ImportPanel } from "./import-panel"
@@ -34,9 +35,10 @@ function correct(loc: Location, next: Pick<Location, "lat" | "lon" | "coordinate
   Object.assign(loc, next)
 }
 type Saved = { id: string; scenarioId: string; revision: number; parentVersionId: string | null; author: string; document: ScenarioDocument; source: unknown }
-type Listed = {
+export type Listed = {
   id: string
   name: string
+  branches: { id: string; name: string }[]
   revision: number
   versionId: string
   branchedFrom: string | null
@@ -86,6 +88,7 @@ export function ScenarioWorkbench() {
   // "Open scenario" from a failed, cancelled or interrupted run: ?scenario=&version=&run= opens that version with the run's settings.
   const [opening, setOpening] = useState<{ scenario: string; version: string; run: string | null } | null>(null)
   const opened = useRef(false)
+  const [linkError, setLinkError] = useState("")
   const [examples, setExamples] = useState<{ id: string; label: string; orders: number }[]>([])
   useEffect(() => {
     fetch("/api/v1/geocode", { cache: "no-store" })
@@ -152,7 +155,12 @@ export function ScenarioWorkbench() {
     opened.current = true
     const { scenario, version, run } = opening
     void action(async () => {
-      await load(scenario, version)
+      try {
+        await load(scenario, version)
+      } catch (e) {
+        setLinkError(e instanceof Error ? e.message : "Could not open this scenario.")
+        return
+      }
       if (!run) return
       const detail = await api<{ settings: RunSettings }>(`/api/v1/runs/${run}`)
       setSettings({ ...defaults, ...(detail.settings as Partial<ScenarioRunSettings>) })
@@ -212,6 +220,7 @@ export function ScenarioWorkbench() {
   async function load(id: string, version?: string, keepJob = false) {
     void listScenarios()
     const row = await api<Saved>(`/api/v1/scenarios/${id}${version ? `?version=${version}` : ""}`)
+    setLinkError("")
     setSaved(row)
     setDoc(row.document)
     setDirty(false)
@@ -222,6 +231,20 @@ export function ScenarioWorkbench() {
     setUndo([])
     setImportOpen(false)
     if (!keepJob) setGeocodeJob(null)
+  }
+  /** After a delete: close the open scenario if it, or the scenario it branched from, is gone. */
+  function removed(row: Listed) {
+    void listScenarios()
+    if (saved && [row.id, ...row.branches.map(b => b.id)].includes(saved.scenarioId)) {
+      setSaved(null)
+      setDoc(null)
+      setConflict(false)
+      setFindings([])
+      setUndo([])
+      setSweeping(false)
+      setGeocodeJob(null)
+    }
+    setMessage(`Deleted ${row.name}.`)
   }
   const metadata = { timezone, planningDate, browserId }
   const format = input.format ?? "csv"
@@ -359,6 +382,11 @@ export function ScenarioWorkbench() {
 
   return (
     <div className="space-y-6">
+      {linkError && (
+        <Alert variant="error">
+          <AlertDescription className="text-foreground">{linkError}</AlertDescription>
+        </Alert>
+      )}
       <Section
         title="Saved scenarios"
         description="Open a saved scenario, or start from a bundled synthetic example."
@@ -375,16 +403,18 @@ export function ScenarioWorkbench() {
         {list.length > 0 ? (
           <div className="flex flex-col items-start gap-2" aria-label="Saved scenarios">
             {list.map(row => (
-              <Button
-                variant="outline"
-                key={row.id}
-                className="h-auto min-h-9 max-w-full justify-start whitespace-normal py-1.5 text-left sm:h-auto sm:min-h-8"
-                disabled={busy || dirty}
-                onClick={() => action(() => load(row.id))}
-              >
-                {row.name} · v{row.revision} · {row.depotLabel ?? "Depot"} · {row.orderCount ?? 0} orders · {new Date(row.createdAt).toLocaleString()}
-                {row.branchedFrom ? ` · branch of ${row.branchedFrom.slice(0, 8)}` : ""}
-              </Button>
+              <div key={row.id} className="flex max-w-full items-center gap-1">
+                <Button
+                  variant="outline"
+                  className="h-auto min-h-9 min-w-0 shrink justify-start whitespace-normal py-1.5 text-left sm:h-auto sm:min-h-8"
+                  disabled={busy || dirty}
+                  onClick={() => action(() => load(row.id))}
+                >
+                  {row.name} · v{row.revision} · {row.depotLabel ?? "Depot"} · {row.orderCount ?? 0} orders · {new Date(row.createdAt).toLocaleString()}
+                  {row.branchedFrom ? ` · branch of ${row.branchedFrom.slice(0, 8)}` : ""}
+                </Button>
+                <DeleteScenario row={row} disabled={busy || dirty} onRefresh={() => void listScenarios()} onDeleted={() => removed(row)} />
+              </div>
             ))}
           </div>
         ) : (

@@ -34,7 +34,7 @@ Distances are straight-line miles × a circuity factor (default 1.2). Roads neve
 ## Features
 
 - **Import** orders and stock as CSV, GeoJSON points or scenario JSON, or open a bundled example in one click. Once a scenario is open, the import form folds away until you need it. Addresses geocode with the free US Census geocoder, with a labeled ZIP fallback; fix coordinates by hand on a map.
-- **Versioned scenarios.** Edit quantities, dates and coordinates in place; each save is a new version you can branch from.
+- **Versioned scenarios.** Edit quantities, dates and coordinates in place; each save is a new version you can branch from. Delete the scenarios you no longer need.
 - **Preflight checks** flag missing coordinates, unreachable stops and oversize stops before the solver runs, each set to block or warn.
 - **Run inspection.** Cluster map, per-shipment list and timeline, unshipped lines with reasons, stock use and full provenance.
 - **Experiments.** Sweep k, seeds and settings across runs and rank the results.

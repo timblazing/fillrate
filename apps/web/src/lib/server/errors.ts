@@ -12,7 +12,7 @@ export class ApiError extends Error {
 // Store errors that mean "not there" answer 404.
 const MISSING: Record<string, string> = {
   version_not_found: "No saved scenario version with this ID.",
-  scenario_not_found: "No scenario with this ID.",
+  scenario_not_found: "Scenario not found. It may have been deleted.",
 };
 
 export function errorResponse(error: unknown) {
