@@ -38,9 +38,9 @@ export function crumbsFor(pathname: string, name?: string): Crumb[] {
         ...(sub === "sheet" ? [{ label: name ?? "Run", href: `/runs/${id}` }, { label: "Shipment sheets" }] : [{ label: name ?? "Run" }]),
       ]
     case "explore":
-      return [{ label: "Runs", href: "/runs" }, { label: "k explorer" }]
+      return [{ label: "Runs", href: "/runs" }, { label: "Area counts" }]
     case "experiments":
-      return id ? [{ label: "Experiments", href: "/experiments" }, { label: name ?? "Sweep" }] : [{ label: "Experiments" }]
+      return id ? [{ label: "Comparisons", href: "/experiments" }, { label: name ?? "Comparison" }] : [{ label: "Comparisons" }]
     default:
       return []
   }

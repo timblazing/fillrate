@@ -57,11 +57,11 @@ export function DeleteScenario({ row, disabled, onRefresh, onDeleted }: { row: L
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words leading-tight">Delete {row.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Saved {new Date(row.createdAt).toLocaleString()}. Its versions, runs and sweeps are deleted too. This can’t be undone.
+            Saved {new Date(row.createdAt).toLocaleString()}. Its versions, runs and comparisons are deleted too. This can’t be undone.
           </AlertDialogDescription>
           {row.branches.length > 0 && (
             <div className="text-sm">
-              <p>Branches made from it are also deleted:</p>
+              <p>Copies made from it are also deleted:</p>
               <ul className="mt-1 max-h-40 list-inside list-disc overflow-y-auto break-words">
                 {row.branches.map(branch => (
                   <li key={branch.id}>{branch.name}</li>

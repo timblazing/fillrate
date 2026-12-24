@@ -32,7 +32,7 @@ export function ScenarioList({
                 <span className="truncate font-medium">{row.name}</span>
                 {/* Outside the truncation: these tell copies of one name apart. */}
                 <span className="text-subtle-foreground shrink-0">
-                  {[row.revision > 1 && `v${row.revision}`, row.branchedFrom && "branch"].filter(Boolean).join(" · ")}
+                  {[row.revision > 1 && `v${row.revision}`, row.branchedFrom && "copy"].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <span className="text-subtle-foreground text-xs">

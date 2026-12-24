@@ -144,9 +144,9 @@ function previewScenarioJson(input: ImportInput): ImportPreview {
   let doc: ScenarioDocument;
   try { doc = validateScenario(candidate); } catch (e) { return fail("contract", scenarioMessage(e) ?? (e as Error).message); }
   const missing = doc.products.filter(p => !doc.inventory.some(i => i.product_id === p.id));
-  for (const p of missing) result.errors.push({ file: "scenario", row: 1, column: "inventory", code: "missing_inventory", message: `Missing inventory for ${p.id}; enter zero explicitly if unavailable.` });
+  for (const p of missing) result.errors.push({ file: "scenario", row: 1, column: "inventory", code: "missing_inventory", message: `No stock row for ${p.id}. Add one, with 0 if there is none.` });
   if (result.errors.length) return result;
-  for (const loc of doc.locations) if (loc.coordinate_source === "unresolved") result.warnings.push({ file: "scenario", row: 1, column: loc.id, code: "unresolved", message: `${loc.label}: no coordinates yet. Resolve addresses after saving, or enter coordinates.` });
+  for (const loc of doc.locations) if (loc.coordinate_source === "unresolved") result.warnings.push({ file: "scenario", row: 1, column: loc.id, code: "unresolved", message: `${loc.label}: not on the map yet. After saving, look up the address or enter coordinates.` });
   result.samples.orders = doc.orders.slice(0, 5).flatMap(o => o.lines.slice(0, 1).map(l => ({ order_id: o.id, order_date: o.order_date, location_id: o.location_id, product: l.product_id, ordered_pieces: String(l.ordered_pieces), net_value_per_piece: (l.net_value_per_piece_cents / 100).toFixed(2) })));
   result.samples.inventory = doc.inventory.slice(0, 5).map(i => ({ product: i.product_id, available_pieces: String(i.available_pieces) }));
   result.document = doc; result.review = reviewScenario(doc); result.valid = true;
@@ -225,7 +225,7 @@ export function previewCsvImport(input: CsvImportInput): CsvImportPreview {
     const priorOrder = orders.get(orderId);
     if (priorOrder && (priorOrder.location_id !== locationId || priorOrder.order_date !== date || priorOrder.customer_id !== customerId || priorOrder.priority !== priority)) issue("orders", row, "order_id", "conflicting_order", "Repeated order ID must keep the same date, location, customer and priority.");
     if (errors.length !== before) continue;
-    if (!suppliedCoordinates && !priorLocation) warnings.push({ file: "orders", row, column: "address", code: "unresolved", message: "Address kept without coordinates. After saving, resolve addresses (Census, with the ZIP fallback) or enter coordinates." });
+    if (!suppliedCoordinates && !priorLocation) warnings.push({ file: "orders", row, column: "address", code: "unresolved", message: "Not on the map yet. After saving, look up the address or enter coordinates." });
     products.set(product, products.get(product) ?? { id: product, label: product, linear_feet_per_piece: feet });
     locations.set(locationId, location);
     const order = priorOrder ?? { id: orderId, customer_id: customerId, location_id: locationId, order_date: date, priority, lines: [] };

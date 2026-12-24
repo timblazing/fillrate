@@ -9,14 +9,14 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import type { RunSummary } from "@fillrate/contracts"
 
-import { reasonGroup, reasonLabel, shipmentLabel, unshippedGroups } from "@/lib/copy"
+import { plainEvidence, reasonGroup, reasonLabel, shipmentLabel, unshippedGroups } from "@/lib/copy"
 import type { Sheet, SheetColumn } from "@/lib/shipment-sheet"
 import { formatCount, formatFeet, formatMiles, formatMoney, formatPercent } from "@/lib/units"
 
 export type SheetUnshipped = RunSummary["unplanned"][number] & { location: string }
 
 const optional: { id: SheetColumn; label: string }[] = [
-  { id: "location", label: "Location" },
+  { id: "location", label: "Stop name" },
   { id: "pieces", label: "Pieces per product" },
 ]
 
@@ -107,7 +107,7 @@ export function SheetView({
             <header className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-1 border-b-2 border-current pb-2">
               <h2 className="text-2xl font-semibold tracking-tight">{shipmentLabel(s.index)}</h2>
               <span className="font-mono text-sm">{s.truckId}</span>
-              <span className="text-sm">Cluster {s.clusterIndex}</span>
+              <span className="text-sm">Area {s.clusterIndex}</span>
               <span className="ml-auto text-sm">
                 {scenario} · departs {depot}
               </span>
@@ -131,7 +131,7 @@ export function SheetView({
                   <tr className="border-b border-current text-left">
                     <th className="py-1.5 pr-3 font-semibold">#</th>
                     <th className="py-1.5 pr-3 font-semibold">Orders</th>
-                    {columns.includes("location") && <th className="py-1.5 pr-3 font-semibold">Location</th>}
+                    {columns.includes("location") && <th className="py-1.5 pr-3 font-semibold">Stop name</th>}
                     {columns.includes("pieces") &&
                       productIds.map((p) => (
                         <th key={p} className="py-1.5 pr-3 text-right font-semibold">
@@ -185,8 +185,8 @@ export function SheetView({
               </table>
             </div>
             <p className="mt-3 text-xs">
-              Open route: no return to the depot. {milesNote} Linear feet are the only load
-              dimension; this sheet is not a packing or compliance plan.
+              No return to the depot. {milesNote} Only length is counted; this is not a packing or
+              compliance plan.
             </p>
             <p className="mt-1 font-mono text-[10px]">
               Run {runId.slice(0, 8)} · {shipmentLabel(s.index)} of {total}
@@ -199,7 +199,7 @@ export function SheetView({
   )
 }
 
-/** Printed after the shipments: every unshipped line with its reason and evidence (black-and-white safe). */
+/** Printed after the shipments: every unshipped line with its reason and why (black-and-white safe). */
 function UnshippedSheet({ runId, scenario, lines }: { runId: string; scenario: string; lines: SheetUnshipped[] }) {
   const totals = new Map<string, { lines: number; pieces: number; amount: number }>()
   for (const u of lines) {
@@ -254,12 +254,12 @@ function UnshippedSheet({ runId, scenario, lines }: { runId: string; scenario: s
               <thead>
                 <tr className="border-b border-current text-left">
                   <th className="py-1.5 pr-3 font-semibold">Line / order</th>
-                  <th className="py-1.5 pr-3 font-semibold">Location</th>
+                  <th className="py-1.5 pr-3 font-semibold">Stop</th>
                   <th className="py-1.5 pr-3 font-semibold">Product</th>
                   <th className="py-1.5 pr-3 text-right font-semibold">Pieces</th>
                   <th className="py-1.5 pr-3 text-right font-semibold">Value</th>
                   <th className="py-1.5 pr-3 font-semibold">Reason</th>
-                  <th className="py-1.5 font-semibold">Evidence</th>
+                  <th className="py-1.5 font-semibold">Why</th>
                 </tr>
               </thead>
               <tbody>
@@ -275,9 +275,8 @@ function UnshippedSheet({ runId, scenario, lines }: { runId: string; scenario: s
                     <td className="py-1.5 pr-3 text-right font-mono tabular-nums">{formatMoney(u.amount_cents)}</td>
                     <td className="py-1.5 pr-3">
                       {reasonLabel[u.reason]}
-                      <span className="block">step: {u.stage}</span>
                     </td>
-                    <td className="py-1.5">{u.evidence}</td>
+                    <td className="py-1.5">{plainEvidence(u.evidence)}</td>
                   </tr>
                 ))}
               </tbody>

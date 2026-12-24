@@ -26,6 +26,6 @@ export function createScenarioRun(store: Store, versionId: string, rawSettings: 
   const settings = parseContract("RunSettings", rawSettings);
   const findings = preflightChecks(document, settings);
   const blockers = findings.filter(x => x.action === "block");
-  if (blockers.length) throw new ApiError(422, "preflight_blocked", "Resolve blocking checks, exclude affected lines, or change the check to a warning.", blockers.flatMap(x => x.line_ids));
+  if (blockers.length) throw new ApiError(422, "preflight_blocked", "Fix or leave out the flagged stops, or set the check to warn only.", blockers.flatMap(x => x.line_ids));
   return launchRun(store, versionId, {schema_version: 1, document: settings} as unknown as Snapshot, "pipeline", ownerId);
 }

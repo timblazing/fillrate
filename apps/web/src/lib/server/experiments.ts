@@ -69,7 +69,7 @@ export function createExplorer(store: Store, body: { versionId?: unknown; exampl
   if (typeof raw !== "object" || Array.isArray(raw) || "base" in raw) throw new ApiError(400, "invalid_settings", "Explorer settings must be an object; send base settings as `base`.", ["settings"]);
   const tasks = explorerTasks(raw as never);
   const limit = maxSweepRuns();
-  if (tasks > limit) throw new ApiError(422, "too_many_tasks", `This explorer request is ${tasks} clustering tasks; the limit is ${limit}. Choose fewer k values, seeds or H3 resolutions.`, ["settings"]);
+  if (tasks > limit) throw new ApiError(422, "too_many_tasks", `That is ${tasks} tries; the limit is ${limit}. Choose fewer area counts.`, ["settings"]);
   const target = resolveTarget(store, body.versionId, body.base, body.example);
   if (!target.imported) checkSynthetic(target.base);
   let settings: ExplorerSettings;
@@ -103,14 +103,14 @@ export function previewSweep(store: Store, body: SweepBody) {
 }
 
 export function createSweep(store: Store, body: SweepBody) {
-  const name = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 120) : "Sweep";
+  const name = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 120) : "Comparison";
   const target = resolveTarget(store, body.versionId, body.base, body.example);
   const runs = expand(target.base, body.axes);
   if (!target.imported) runs.forEach(r => checkSynthetic(r.settings));
   else {
     const document = validateScenario(store.versionDocument(target.versionId).document);
     const blocked = runs.flatMap(r => preflightChecks(document, r.settings).filter(f => f.action === "block").flatMap(f => f.line_ids));
-    if (blocked.length) throw new ApiError(422, "preflight_blocked", "Resolve blocking checks, exclude affected lines, or change the check to a warning before sweeping.", [...new Set(blocked)]);
+    if (blocked.length) throw new ApiError(422, "preflight_blocked", "Fix or leave out the flagged stops, or set the check to warn only, before comparing.", [...new Set(blocked)]);
   }
   const comparison = parseCompare(body.comparison ?? DEFAULT_COMPARISON);
   const { id, runIds } = store.createExperiment({
@@ -131,19 +131,19 @@ function parseCompare(input: unknown) {
 
 export function saveExperimentComparison(store: Store, id: string, input: unknown) {
   const experiment = store.experiment(id);
-  if (!experiment) throw new ApiError(404, "experiment_not_found", "No experiment with this ID.");
+  if (!experiment) throw new ApiError(404, "experiment_not_found", "No comparison with this ID.");
   assertExperimentRead(store, experiment.versionId);
   store.saveComparison(id, parseCompare(input));
   return experimentDetail(store, id);
 }
 
 export function assertExperimentRead(store: Store, versionId: string) {
-  assertVersionRead(store, versionId, new ApiError(404, "experiment_not_found", "No experiment with this ID."));
+  assertVersionRead(store, versionId, new ApiError(404, "experiment_not_found", "No comparison with this ID."));
 }
 
 export function experimentDetail(store: Store, id: string) {
   const experiment = store.experiment(id);
-  if (!experiment) throw new ApiError(404, "experiment_not_found", "No experiment with this ID.");
+  if (!experiment) throw new ApiError(404, "experiment_not_found", "No comparison with this ID.");
   const comparison = parseComparison(experiment.comparison);
   const base = (experiment.spec as { base: RunSettings }).base;
   const members = experiment.runs.map(run => {

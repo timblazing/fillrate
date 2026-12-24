@@ -11,26 +11,26 @@ type NumberSetting = { name: keyof ScenarioRunSettings; label: string; scale?: n
 export const mainSettings: NumberSetting[] = [
   { name: "trailer_capacity", label: "Trailer length (ft)", scale: 100 },
   { name: "max_leg_m", label: "Longest single drive (miles)", scale: METERS_PER_MILE },
-  { name: "k", label: "Clusters (blank = automatic)" },
+  { name: "k", label: "Areas (blank = automatic)" },
   { name: "inventory_percent", label: "Stock available (%)" },
-  { name: "solver_time_limit_s", label: "Time per cluster (seconds)" },
+  { name: "solver_time_limit_s", label: "Time per area (seconds)" },
 ]
 export const costSettings: NumberSetting[] = [
-  { name: "cost_per_truck_cents", label: "Cost per truck ($)", scale: 100 },
+  { name: "cost_per_truck_cents", label: "Cost per shipment ($)", scale: 100 },
   { name: "cost_per_mile_cents", label: "Cost per mile ($)", scale: 100 },
 ]
-export const penaltySettings: NumberSetting[] = [{ name: "weighted_truck_penalty_m", label: "Each truck counts as (miles)", scale: METERS_PER_MILE }]
+export const penaltySettings: NumberSetting[] = [{ name: "weighted_truck_penalty_m", label: "Each shipment counts as (miles)", scale: METERS_PER_MILE }]
 // Under "More settings".
 export const clusterSettings: NumberSetting[] = [
-  { name: "kmeans_seed", label: "Cluster seed" },
-  { name: "h3_resolution", label: "H3 resolution (H3 cells only)" },
-  { name: "max_cluster_diameter_m", label: "Widest cluster (miles; blank = no limit)", scale: METERS_PER_MILE },
-  { name: "cluster_circuity", label: "Cluster circuity" },
+  { name: "kmeans_seed", label: "Area variation" },
+  { name: "h3_resolution", label: "Grid detail (map grid only)" },
+  { name: "max_cluster_diameter_m", label: "Widest area (miles; blank = no limit)", scale: METERS_PER_MILE },
+  { name: "cluster_circuity", label: "Road-mile factor for area width" },
 ]
 export const solverSettings: NumberSetting[] = [
-  { name: "travel_circuity", label: "Travel circuity" },
-  { name: "solver_seed", label: "Solver seed" },
-  { name: "solver_max_iterations", label: "Iterations (blank = use the time)" },
+  { name: "travel_circuity", label: "Road-mile factor" },
+  { name: "solver_seed", label: "Route variation" },
+  { name: "solver_max_iterations", label: "Search rounds (blank = use the time)" },
 ]
 const hiddenSettings = [...clusterSettings, ...solverSettings]
 const numberSettings = [...mainSettings, ...costSettings, ...penaltySettings, ...hiddenSettings]

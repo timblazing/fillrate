@@ -20,14 +20,16 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { toastManager } from "@/components/ui/toast"
+import { failureCopy, failureMessage } from "@/lib/copy"
 import type { RunDetail } from "@/lib/server/runs"
+import { plural } from "@/lib/units"
 import { cn } from "@/lib/utils"
 
 import { AGREEMENT_LOW } from "./explorer-map"
 
 const ExplorerMap = dynamic(() => import("./explorer-map"), { ssr: false, loading: () => <div className="bg-muted/40 h-full animate-pulse" /> })
 type ExplorerDetail = Extract<RunDetail, { kind: "explorer" }>
-/** Imported scenarios pick up "Use this k" on /scenarios from this browser key. */
+/** Imported scenarios pick up "Use N areas" on /scenarios from this browser key. */
 export const USE_K_KEY = "fillrate.use-k.v1"
 
 export function ExplorerView({ initial, scenario, imported, example }: { initial: ExplorerDetail; scenario: string; imported: boolean; example: string | null }) {
@@ -46,25 +48,24 @@ export function ExplorerView({ initial, scenario, imported, example }: { initial
               <JobStatusBadge state={run.status} />
             </div>
             <p className="text-muted-foreground text-sm text-pretty">
-              k explorer · {settings.ks ? `k ${settings.ks.join(", ")}` : "k near the selected value"} · seeds {(settings.seeds ?? []).join(", ")} · H3 {(settings.h3_resolutions ?? []).join(", ") || "none"}
+              {settings.ks ? `${settings.ks.join(" or ")} areas` : "Area counts"} · {plural((settings.seeds ?? []).length, "try", "tries")} each
             </p>
           </div>
         </div>
         {run.status === "succeeded" && run.explorer && (
           <Button variant="outline" size="sm" render={<a href={`/api/v1/runs/${run.id}/export?format=python`} download />}>
-            <Download aria-hidden /> Python replay bundle
+            <Download aria-hidden /> Rerun it in Python
           </Button>
         )}
       </header>
       <p className="text-muted-foreground max-w-3xl text-sm text-pretty">
-        Clustering only: no stock is reallocated and no shipments are solved. The error sum, stability and seed agreement describe how the
-        groupings behave across seeds. They are not solver objectives and not a probability that a grouping is correct.
+        This only groups stops, without building shipments, and areas that stay the same between tries are not proof they are right.
       </p>
-      {isActive(run.status) && <p className="bg-card rounded-xl border p-4 text-sm">{run.status === "queued" ? "Waiting for the earlier runs to finish…" : "Clustering…"}</p>}
+      {isActive(run.status) && <p className="bg-card rounded-xl border p-4 text-sm">{run.status === "queued" ? "Waiting for the earlier runs to finish…" : "Grouping stops…"}</p>}
       {run.status === "failed" && (
         <Alert variant="error">
-          <AlertTitle>{String(run.failure?.code ?? "Explorer failed")}</AlertTitle>
-          <AlertDescription>{String(run.failure?.message ?? "The optimizer reported a failure.")}</AlertDescription>
+          <AlertTitle>{failureCopy(String(run.failure?.code)).title}</AlertTitle>
+          <AlertDescription>{failureMessage(String(run.failure?.code), run.failure?.message) || failureCopy(String(run.failure?.code)).next}</AlertDescription>
         </Alert>
       )}
       {run.explorer && <Results summary={run.explorer} imported={imported} example={example} />}
@@ -109,7 +110,7 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
     const res = await fetch("/api/v1/explorer", { method: "POST", headers, body: JSON.stringify({ ...(imported ? { base } : example ? { example } : {}), settings: { ...rest, kind: undefined, schema_version: undefined, ks: summary.ks, selected_k: k } }) })
     const body = await res.json()
     if (!res.ok) {
-      toastManager.add({ type: "error", title: "Explorer not started", description: body.error?.message })
+      toastManager.add({ type: "error", title: "Comparison not started", description: body.error?.message })
       setPending(null)
       return
     }
@@ -120,11 +121,9 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-4 text-xs">
-          <span className="text-muted-foreground tabular-nums">
-            {summary.tasks} of {summary.max_tasks} clustering tasks · {summary.fits} k-means fits · {summary.locations_clustered} locations
-          </span>
+          <span className="text-muted-foreground tabular-nums">{plural(summary.locations_clustered, "stop")}</span>
           <label className="ml-auto flex items-center gap-2">
-            <Switch checked={repaired} onCheckedChange={setRepaired} /> After diameter repair
+            <Switch checked={repaired} onCheckedChange={setRepaired} /> After splitting wide areas
           </label>
         </div>
         <Tile bodyClassName="p-3">
@@ -134,11 +133,11 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>k</TableHead>
-                <TableHead className="text-right">Error sum (mean, range)</TableHead>
-                <TableHead className="text-right">Clusters</TableHead>
-                {anyRepairs && <TableHead className="text-right">Diameter repairs</TableHead>}
-                <TableHead className="text-right">Stability</TableHead>
+                <TableHead>Areas</TableHead>
+                <TableHead className="text-right" title="Lower means stops sit closer to their area centre">Spread</TableHead>
+                {anyRepairs && <TableHead className="text-right">After splits</TableHead>}
+                {anyRepairs && <TableHead className="text-right">Splits</TableHead>}
+                <TableHead className="text-right" title="1 means every try gave the same areas">Consistency</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -149,12 +148,12 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
                     <button type="button" className="underline-offset-4 hover:underline" onClick={() => setK(r.k)}>{r.k}</button>
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs tabular-nums">
-                    {r.inertia_mean.toPrecision(3)} <span className="text-muted-foreground">({Math.min(...r.inertia_by_seed).toPrecision(3)}–{Math.max(...r.inertia_by_seed).toPrecision(3)})</span>
+                    {r.inertia_mean.toPrecision(3)}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{r.raw_cluster_count === r.effective_cluster_count ? r.raw_cluster_count : `${r.raw_cluster_count} → ${r.effective_cluster_count}`}</TableCell>
+                  {anyRepairs && <TableCell className="text-right font-mono text-xs tabular-nums">{r.effective_cluster_count}</TableCell>}
                   {anyRepairs && <TableCell className="text-right font-mono text-xs tabular-nums">{r.diameter_repairs_by_seed.join(" ")}</TableCell>}
                   <TableCell className="text-right font-mono text-xs tabular-nums">{stabilityOf(r) == null ? "n/a" : stabilityOf(r)!.toFixed(3)}</TableCell>
-                  <TableCell className="text-right">{ranked[0]?.k === r.k && summary.per_k.length > 1 && <Badge variant="success" size="sm">most stable</Badge>}</TableCell>
+                  <TableCell className="text-right">{ranked[0]?.k === r.k && summary.per_k.length > 1 && <Badge variant="success" size="sm">most consistent</Badge>}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -165,11 +164,10 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>H3 resolution</TableHead>
-                  <TableHead className="text-right">Error sum</TableHead>
-                  <TableHead className="text-right">Clusters</TableHead>
-                  {anyRepairs && <TableHead className="text-right">Diameter repairs</TableHead>}
-                  <TableHead className="text-right">Stability</TableHead>
+                  <TableHead>Map grid detail</TableHead>
+                  <TableHead className="text-right">Spread</TableHead>
+                  <TableHead className="text-right">Areas</TableHead>
+                  {anyRepairs && <TableHead className="text-right">Splits</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -179,12 +177,11 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
                     <TableCell className="text-right font-mono text-xs tabular-nums">{r.inertia.toPrecision(3)}</TableCell>
                     <TableCell className="text-right font-mono text-xs tabular-nums">{r.raw_cluster_count === r.effective_cluster_count ? r.raw_cluster_count : `${r.raw_cluster_count} → ${r.effective_cluster_count}`}</TableCell>
                     {anyRepairs && <TableCell className="text-right font-mono text-xs tabular-nums">{r.diameter_repairs}</TableCell>}
-                    <TableCell className="text-muted-foreground text-right text-xs">deterministic / not applicable</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-            <p className="text-muted-foreground border-t px-3 py-2 text-xs">H3 cells are a fixed grid: the same coordinates always give the same groups. That is not evidence of better clustering.</p>
+            <p className="text-muted-foreground border-t px-3 py-2 text-xs">A fixed map grid always gives the same areas, which does not make them better.</p>
           </Tile>
         )}
       </div>
@@ -192,9 +189,9 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium">Seed agreement at k = {summary.selected_k} (reference seed {summary.reference_seed})</div>
+            <div className="text-sm font-medium">Stops that stay together, at {plural(summary.selected_k, "area")}</div>
             <div className="text-muted-foreground text-xs">
-              {low} of {summary.locations.length} locations below {Math.round(AGREEMENT_LOW * 100)}% · {singletons} alone in their cluster (n/a) · green ≥ 90%, amber ≥ 70%, red below
+              {low} of {summary.locations.length} stops under {Math.round(AGREEMENT_LOW * 100)}% · {singletons} alone in their area · green 90%+, amber 70%+, red below
             </div>
           </div>
         </div>
@@ -203,28 +200,28 @@ function Results({ summary, imported, example }: { summary: ExplorerSummary; imp
         </MapTile>
         <Tile bodyClassName="flex-row flex-wrap items-end gap-3 p-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="explorer-seed">k-means seed</Label>
+            <Label htmlFor="explorer-seed">Area variation</Label>
             <select id="explorer-seed" className="bg-background h-9 rounded-md border px-3 text-sm" value={seed} onChange={(e) => setSeed(Number(e.target.value))}>
               {summary.seeds.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div className="text-sm">
-            <div className="font-medium">k = {k}</div>
-            <div className="text-muted-foreground text-xs">{imported ? "Carries k and seed into the scenario's run settings." : "Starts a pipeline run of the bundled example with this k and seed."}</div>
+            <div className="font-medium">{plural(k, "area")}</div>
+            <div className="text-muted-foreground text-xs">{imported ? "Carries these into the scenario's run settings." : "Plans the example with these."}</div>
           </div>
           <div className="ml-auto flex flex-wrap gap-2">
             {k !== summary.selected_k && (
               <Button variant="outline" size="sm" onClick={agreementAt} loading={pending === "agreement"}>
-                Seed agreement at k = {k}
+                Check {plural(k, "area")}
               </Button>
             )}
             {!imported && (
               <Button variant="outline" size="sm" render={<Link href={`/experiments?k=${k}${example ? `&example=${example}` : ""}`} />}>
-                <FlaskConical aria-hidden /> Sweep around k = {k}
+                <FlaskConical aria-hidden /> Compare settings
               </Button>
             )}
             <Button size="sm" onClick={useK} loading={pending === "use"}>
-              {imported ? <Check aria-hidden /> : <Play aria-hidden />} Use this k
+              {imported ? <Check aria-hidden /> : <Play aria-hidden />} Use {plural(k, "area")}
             </Button>
           </div>
         </Tile>

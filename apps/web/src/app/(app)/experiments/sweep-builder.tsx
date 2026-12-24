@@ -10,14 +10,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toastManager } from "@/components/ui/toast"
+import { allocationStrategyLabel, clusterStrategyLabel, variedLabel } from "@/lib/copy"
 
 const METERS_PER_MILE = 1609.344
 type Base = { k?: number | null; kmeans_seed?: number; inventory_percent?: number; travel_circuity?: number; max_leg_m?: number; solver_seed?: number; cluster_strategy?: string; h3_resolution?: number; allocation_strategy?: string; fulfillment_policy?: string }
 type Preview = { count: number; limit: number; runs: { varied: Record<string, unknown>; changed: string[] }[]; solver_seconds_per_cluster: number; iterations_per_cluster: number | null }
 
-const METHODS: [string, string][] = [["kmeans", "k-means"], ["h3", "H3 cells"], ["none", "No clustering (baseline)"]]
-const ALLOCATIONS: [string, string][] = [["order_date_then_value", "Order date, then value"], ["first_come", "First come"], ["priority", "Priority, then order date"], ["proportional", "Fair share (heuristic)"]]
-const POLICIES: [string, string][] = [["piece", "Partial lines allowed"], ["whole_order", "Whole orders only"]]
+const METHODS: [string, string][] = [["kmeans", clusterStrategyLabel.kmeans], ["h3", clusterStrategyLabel.h3], ["none", "No areas (small scenarios only)"]]
+const ALLOCATIONS = Object.entries(allocationStrategyLabel)
+const POLICIES: [string, string][] = [["piece", "Allowed"], ["whole_order", "Whole orders only"]]
 
 function numbers(raw: string, integer: boolean) {
   const parts = raw.split(/[\s,]+/).filter(Boolean)
@@ -38,7 +39,7 @@ function numbers(raw: string, integer: boolean) {
 }
 
 /**
- * Sweep builder (spec §8a, design review `compare.vary`): k, seed, inventory and mileage first; the
+ * Comparison builder (spec §8a, design review `compare.vary`): area count, variation, stock and miles first; the
  * rest under "More". Preview shows the expanded run count before anything is enqueued.
  */
 export function SweepBuilder({ initialK, limit, versionId, example, base = {}, onCreated }: {
@@ -52,7 +53,7 @@ export function SweepBuilder({ initialK, limit, versionId, example, base = {}, o
   onCreated?: (id: string) => void
 }) {
   const router = useRouter()
-  const [name, setName] = useState(`k ${Math.max(1, initialK - 1)}–${initialK + 1} × seeds`)
+  const [name, setName] = useState(`${Math.max(1, initialK - 1)}–${initialK + 1} areas`)
   const [fields, setFields] = useState({
     k: [initialK - 1, initialK, initialK + 1].filter((k) => k >= 1).join(", "),
     kmeans_seed: "0, 1, 2",
@@ -112,17 +113,17 @@ export function SweepBuilder({ initialK, limit, versionId, example, base = {}, o
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Request failed.")
-      if (kind === "start") toastManager.add({ type: "error", title: "Sweep not started", description: e instanceof Error ? e.message : undefined })
+      if (kind === "start") toastManager.add({ type: "error", title: "Comparison not started", description: e instanceof Error ? e.message : undefined })
     } finally {
       setPending(null)
     }
   }
 
-  const text = (key: keyof typeof fields, label: string, hint: string) => (
+  const text = (key: keyof typeof fields, label: string, hint?: string) => (
     <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={`sweep-${key}`}>{label}</Label>
       <Input id={`sweep-${key}`} value={fields[key] as string} onChange={(e) => set({ [key]: e.target.value })} className="font-mono" />
-      <span className="text-muted-foreground text-xs">{hint}</span>
+      {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
     </div>
   )
 
@@ -139,26 +140,24 @@ export function SweepBuilder({ initialK, limit, versionId, example, base = {}, o
   )
 
   return (
-    <Tile label="New sweep" bodyClassName="gap-4 p-4">
+    <Tile label="New comparison" bodyClassName="gap-4 p-4">
       <div className="flex min-w-0 flex-col gap-1.5 sm:max-w-sm">
         <Label htmlFor="sweep-name">Name</Label>
         <Input id="sweep-name" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {text("k", "k (clusters)", "List or range, e.g. 3, 4, 5 or 3–6")}
-        {text("kmeans_seed", "k-means seeds", "e.g. 0, 1, 2")}
-        {text("inventory_percent", "Inventory available (%)", "Changed assumption: ranked separately")}
-        <div className="grid grid-cols-2 gap-2">
-          {text("travel_circuity", "Circuity", "Mileage factor")}
-          {text("leg_miles", "Leg limit (mi)", "Per drive")}
-        </div>
+        {text("k", "Number of areas", "A list or range, e.g. 3, 4 or 3–6")}
+        {text("kmeans_seed", "Area variations", "Each number is another try")}
+        {text("inventory_percent", "Stock available (%)")}
+        {text("leg_miles", "Longest single drive (mi)")}
       </div>
       <details>
         <summary className="cursor-pointer text-sm font-medium">More</summary>
         <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {text("solver_seed", "Solver seeds", "Each seed is a new solve")}
+          {text("travel_circuity", "Road-mile factor", "Times the straight-line miles")}
+          {text("solver_seed", "Route variations", "Each number is another try")}
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium">Clustering method</legend>
+            <legend className="mb-1.5 text-sm font-medium">Group stops</legend>
             {METHODS.map(([value, label]) => (
               <label key={value} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={fields.methods.includes(value)} onChange={(e) => set({ methods: e.target.checked ? [...fields.methods, value] : fields.methods.filter((m) => m !== value) })} />
@@ -166,32 +165,31 @@ export function SweepBuilder({ initialK, limit, versionId, example, base = {}, o
               </label>
             ))}
           </fieldset>
-          {fields.methods.includes("h3") && text("h3_resolution", "H3 resolutions", "1–3 are regional; 2 is the default")}
-          {checks("allocations", "Allocation", ALLOCATIONS)}
-          {checks("policies", "Order fulfillment", POLICIES)}
+          {fields.methods.includes("h3") && text("h3_resolution", "Grid detail", "1–3 are regional")}
+          {checks("allocations", "Who gets stock first", ALLOCATIONS)}
+          {checks("policies", "Partly filled orders", POLICIES)}
         </div>
-        <p className="text-muted-foreground mt-2 text-xs">Allocation strategies are ranked against each other. Whole orders only is a business rule, so those runs form their own cohort.</p>
-        <p className="text-muted-foreground mt-2 text-xs">The no-clustering baseline runs only when every stop fits one solve; otherwise that run fails and the capacity lower bounds still compare.</p>
+        <p className="text-muted-foreground mt-3 text-xs">Runs with different stock, miles, drive limits or order rules are ranked separately.</p>
       </details>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={() => run("preview")} loading={pending === "preview"}>Preview runs</Button>
         <Button onClick={() => run("start")} loading={pending === "start"} disabled={!preview || preview.count > limit}>
-          <FlaskConical aria-hidden /> Start {preview ? `${preview.count} runs` : "sweep"}
+          <FlaskConical aria-hidden /> Start {preview ? `${preview.count} runs` : "comparison"}
         </Button>
-        {!preview && <span className="text-muted-foreground text-xs">Preview first to see the run count (limit {limit}).</span>}
+        {!preview && <span className="text-muted-foreground text-xs">Preview first. Up to {limit} runs.</span>}
       </div>
       {error && <p role="alert" className="text-destructive-foreground text-sm">{error}</p>}
       {preview && (
         <div className="space-y-2 text-sm">
           <p>
             <span className="font-medium">{preview.count} runs</span>
-            <span className="text-muted-foreground"> · up to {preview.iterations_per_cluster ? `${preview.iterations_per_cluster} solver iterations` : `${preview.solver_seconds_per_cluster} s`} per cluster each</span>
+            <span className="text-muted-foreground"> · up to {preview.iterations_per_cluster ? `${preview.iterations_per_cluster} search rounds` : `${preview.solver_seconds_per_cluster} s`} per area each</span>
           </p>
           <ul className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
             {preview.runs.map((r, i) => (
               <li key={i}>
-                <Badge variant={r.changed.length ? "warning" : "outline"} size="sm" className="font-mono">
-                  {Object.entries(r.varied).map(([k, v]) => `${k}=${v}`).join(" ") || "base"}
+                <Badge variant={r.changed.length ? "warning" : "outline"} size="sm">
+                  {Object.entries(r.varied).map(([k, v]) => variedLabel(k, v)).join(" · ") || "Base settings"}
                 </Badge>
               </li>
             ))}

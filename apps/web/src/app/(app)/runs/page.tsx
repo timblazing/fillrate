@@ -39,8 +39,8 @@ export default async function RunsPage({ searchParams }: PageProps<"/runs">) {
             <NewRun key={example.id} example={example.id} defaultK={example.k ?? 4} />
           </div>
           <div className="flex flex-col gap-3 border-t-[0.5px] p-4">
-            <h3 className="text-sm font-medium">k explorer</h3>
-            <p className="text-muted-foreground max-w-2xl text-sm text-pretty">Compares ways to group the stops, without building shipments, so you can pick a k that holds up.</p>
+            <h3 className="text-sm font-medium">Area counts</h3>
+            <p className="text-muted-foreground max-w-2xl text-sm text-pretty">Groups the stops without building shipments, to help you pick a number of areas.</p>
             <NewExplorer key={example.id} example={example.id} defaultK={example.k ?? 4} />
           </div>
         </Tile>

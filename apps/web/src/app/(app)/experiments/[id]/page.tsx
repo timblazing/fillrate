@@ -11,7 +11,7 @@ import { ExperimentView } from "../experiment-view"
 export const dynamic = "force-dynamic"
 
 export async function generateMetadata({ params }: PageProps<"/experiments/[id]">) {
-  return { title: `${initializeDatabase().experiment((await params).id)?.name ?? "Sweep"} · Fillrate` }
+  return { title: `${initializeDatabase().experiment((await params).id)?.name ?? "Comparison"} · Fillrate` }
 }
 
 export default async function ExperimentPage({ params }: PageProps<"/experiments/[id]">) {

@@ -27,14 +27,14 @@ export class SweepError extends Error {
  */
 export function expandSweep(base: RunSettings, axes: SweepAxes, limit = DEFAULT_MAX_SWEEP_RUNS): SweepRun[] {
   const used = SWEEP_AXES.filter(axis => axes[axis] !== undefined);
-  for (const axis of Object.keys(axes)) if (!(SWEEP_AXES as readonly string[]).includes(axis)) throw new SweepError("invalid_axis", `Unknown sweep axis ${axis}.`);
+  for (const axis of Object.keys(axes)) if (!(SWEEP_AXES as readonly string[]).includes(axis)) throw new SweepError("invalid_axis", `Unknown setting ${axis}.`);
   for (const axis of used) {
     const values = axes[axis]!;
-    if (!Array.isArray(values) || values.length === 0 || values.length > 100) throw new SweepError("invalid_axis", `Axis ${axis} needs 1–100 values.`);
-    if (new Set(values.map(v => canonical(v))).size !== values.length) throw new SweepError("invalid_axis", `Axis ${axis} repeats a value.`);
+    if (!Array.isArray(values) || values.length === 0 || values.length > 100) throw new SweepError("invalid_axis", `Give 1 to 100 values for ${axis}.`);
+    if (new Set(values.map(v => canonical(v))).size !== values.length) throw new SweepError("invalid_axis", `A value for ${axis} repeats.`);
   }
   const product = used.reduce((n, axis) => n * axes[axis]!.length, 1);
-  if (product > 100_000) throw new SweepError("too_many_runs", `This sweep expands to ${product} runs; the limit is ${limit}.`, product);
+  if (product > 100_000) throw new SweepError("too_many_runs", `That makes ${product} runs; the limit is ${limit}.`, product);
   let combos: Partial<RunSettings>[] = [{}];
   for (const axis of used) combos = combos.flatMap(combo => axes[axis]!.map(value => ({ ...combo, [axis]: value })));
   const seen = new Map<string, SweepRun>();
@@ -45,8 +45,8 @@ export function expandSweep(base: RunSettings, axes: SweepAxes, limit = DEFAULT_
     if (!seen.has(key)) seen.set(key, { settings, varied: shown });
   }
   const runs = [...seen.values()];
-  if (!runs.length) throw new SweepError("empty_sweep", "The sweep has no runs.");
-  if (runs.length > limit) throw new SweepError("too_many_runs", `This sweep expands to ${runs.length} runs; the limit is ${limit}. Choose fewer values.`, runs.length);
+  if (!runs.length) throw new SweepError("empty_sweep", "The comparison has no runs.");
+  if (runs.length > limit) throw new SweepError("too_many_runs", `That makes ${runs.length} runs; the limit is ${limit}. Choose fewer values.`, runs.length);
   return runs;
 }
 
@@ -172,10 +172,10 @@ export function parseComparison(input: unknown): Comparison {
   const keys = Object.keys(METRICS);
   const vector = value.vector ?? DEFAULT_COMPARISON.vector;
   const order = value.order ?? DEFAULT_COMPARISON.order;
-  if (!Array.isArray(vector) || !vector.length || vector.length > keys.length || new Set(vector).size !== vector.length || vector.some(k => !keys.includes(k))) throw new SweepError("invalid_axis", "The comparison vector must list distinct metrics.");
-  if (!Array.isArray(order) || !order.length || order.length > keys.length + 1 || new Set(order).size !== order.length || order.some(k => k !== "non_dominated" && !keys.includes(k))) throw new SweepError("invalid_axis", "The ranking order must list distinct metrics.");
+  if (!Array.isArray(vector) || !vector.length || vector.length > keys.length || new Set(vector).size !== vector.length || vector.some(k => !keys.includes(k))) throw new SweepError("invalid_axis", "Best trade-off needs different measures.");
+  if (!Array.isArray(order) || !order.length || order.length > keys.length + 1 || new Set(order).size !== order.length || order.some(k => k !== "non_dominated" && !keys.includes(k))) throw new SweepError("invalid_axis", "The ranking order needs different measures.");
   const cohort = value.cohort ?? null;
-  if (cohort !== null && !/^[a-f0-9]{64}$/.test(cohort)) throw new SweepError("invalid_axis", "Unknown cohort.");
+  if (cohort !== null && !/^[a-f0-9]{64}$/.test(cohort)) throw new SweepError("invalid_axis", "Unknown set of assumptions.");
   return { vector, order, cohort };
 }
 

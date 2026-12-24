@@ -123,10 +123,10 @@ export function ScenarioWorkbench() {
         setGeocodeJob(next)
         if (next.status === "succeeded" && next.resultScenarioId && next.resultVersionId) {
           await load(next.resultScenarioId, next.resultVersionId, { job: true, view: true })
-          say(next.branched ? "Saved as a branch, because the scenario changed meanwhile." : "Saved as a new version.", "addresses")
+          say(next.branched ? "Saved as a copy, because the scenario changed meanwhile." : "Saved as a new version.", "addresses")
         }
       } catch (e) {
-        say(e instanceof Error ? e.message : "Could not read the geocoding job.", "addresses")
+        say(e instanceof Error ? e.message : "Could not check the address lookup.", "addresses")
       }
     }, 1500)
     return () => window.clearTimeout(timer)
@@ -137,13 +137,13 @@ export function ScenarioWorkbench() {
       const id = localStorage.getItem("fillrate.browser.v1") ?? crypto.randomUUID()
       localStorage.setItem("fillrate.browser.v1", id)
       setBrowserId(id)
-      // "Use this k" from an imported k explorer carries k and seed here (spec §8a, design review item 12).
+      // "Use N areas" from an imported area comparison carries k and seed here (spec §8a, design review item 12).
       const picked = localStorage.getItem(USE_K_KEY)
       if (picked) {
         localStorage.removeItem(USE_K_KEY)
         const { k, seed } = JSON.parse(picked) as { k: number; seed: number }
         setSettings(previous => ({ ...previous, cluster_strategy: "kmeans", k, kmeans_seed: seed }))
-        say(`Set to ${plural(k, "cluster")} (seed ${seed}) from the k explorer. Open the scenario and run it.`)
+        say(`Set to ${plural(k, "area")} (variation ${seed}). Open the scenario and run it.`)
       }
       setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone)
       const now = new Date()
@@ -181,8 +181,9 @@ export function ScenarioWorkbench() {
     })
     const data = await response.json()
     if (!response.ok) {
+      // The conflict notice explains itself, so the request's message is not repeated above it.
       if (data.error?.code === "version_conflict") setConflict(true)
-      throw new Error(data.error?.message ?? data.message ?? JSON.stringify(data))
+      throw new Error(data.error?.code === "version_conflict" ? "" : (data.error?.message ?? data.message ?? JSON.stringify(data)))
     }
     return data
   }
@@ -348,7 +349,7 @@ export function ScenarioWorkbench() {
       branch,
     })
     await load(ids.scenarioId, ids.versionId, { view: true })
-    say(branch ? "Branch saved." : "Version saved.")
+    say(branch ? "Copy saved." : "Version saved.")
   }
   const patchSettings = (patch: Partial<ScenarioRunSettings>) => {
     setSettings(previous => ({ ...previous, ...patch }))
@@ -384,7 +385,7 @@ export function ScenarioWorkbench() {
     settings.objective === "cost" && (settings.cost_per_truck_cents === null || settings.cost_per_mile_cents === null)
       ? "Enter both costs in Run settings to run."
       : settings.objective === "weighted_distance" && settings.weighted_truck_penalty_m === null
-        ? "Enter the miles each truck counts as in Run settings to run."
+        ? "Enter the miles each shipment counts as in Run settings to run."
         : ""
   const blocked = busy || dirty || conflict
   const canFind = !!capabilities?.census || !!capabilities?.zcta
@@ -539,7 +540,7 @@ export function ScenarioWorkbench() {
                     })
                   }
                 >
-                  Explore cluster counts
+                  Compare area counts
                 </MenuItem>
                 <MenuItem disabled={blocked} onClick={() => setSweeping(!sweeping)}>
                   {sweeping ? "Close settings comparison" : "Compare settings…"}
@@ -551,7 +552,7 @@ export function ScenarioWorkbench() {
                   </MenuItem>
                 )}
                 <MenuItem disabled={busy} onClick={() => action(() => save(true))}>
-                  Save as a branch
+                  Save as a copy
                 </MenuItem>
                 <MenuItem
                   onClick={() =>
@@ -588,10 +589,10 @@ export function ScenarioWorkbench() {
         {conflict && (
           <Alert variant="error">
             <AlertDescription className="text-foreground">
-              <p>Another version was saved. Choose how to resolve your edits.</p>
+              <p>Someone saved a newer version of this scenario. Keep your edits as a copy, or discard them.</p>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" disabled={busy} onClick={() => action(() => save(true))}>
-                  Save my edits as a new branch
+                  Save my edits as a copy
                 </Button>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => action(() => load(saved.scenarioId))}>
                   Discard my edits and reload

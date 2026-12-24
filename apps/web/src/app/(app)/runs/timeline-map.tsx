@@ -55,7 +55,7 @@ export default function TimelineMap({ timeline, cursor, routeIndex, depotLabel }
                 <Truck className="size-4" aria-hidden />
               </span>
             </MarkerContent>
-            <MarkerTooltip>Cursor position</MarkerTooltip>
+            <MarkerTooltip>Truck position</MarkerTooltip>
           </MapMarker>
         )}
         <MapControls />

@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsiblePanel } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
+import { preflightChecks } from "@/lib/copy"
 import { changedHiddenSettings, clusterSettings, costSettings, mainSettings, penaltySettings, type ScenarioRunSettings, solverSettings } from "@/lib/run-defaults"
 import { plural } from "@/lib/units"
 import { Field, Fold, Pick } from "./workbench-ui"
@@ -15,12 +16,12 @@ const preflightItems = [
   { value: "warn" as const, label: "Warn only" },
 ]
 const strategyItems = [
-  { value: "kmeans" as const, label: "By distance, k-means (default)" },
-  { value: "h3" as const, label: "Fixed map cells, H3" },
-  { value: "none" as const, label: "No clusters (small scenarios only)" },
+  { value: "kmeans" as const, label: "By distance (default)" },
+  { value: "h3" as const, label: "Fixed map grid" },
+  { value: "none" as const, label: "No areas (small scenarios only)" },
 ]
 const objectiveItems = [
-  { value: "trucks_then_distance" as const, label: "Fewest trucks, then miles" },
+  { value: "trucks_then_distance" as const, label: "Fewest shipments, then miles" },
   { value: "weighted_distance" as const, label: "Fewest miles" },
   { value: "cost" as const, label: "Lowest cost" },
 ]
@@ -34,12 +35,7 @@ const fulfillmentItems = [
   { value: "piece" as const, label: "Allowed (default)" },
   { value: "whole_order" as const, label: "Whole orders only" },
 ]
-const preflightChecks = [
-  ["missing_coordinates", "Stops not on the map"],
-  ["far_from_depot", "Stops too far to reach"],
-  ["oversize_stop", "Stops bigger than one trailer"],
-  ["approximate_coordinates", "Stops placed by ZIP code"],
-] as const
+const checks = ["missing_coordinates", "far_from_depot", "oversize_stop", "approximate_coordinates"] as const
 
 /** The settings a planner changes, with the rest folded under "More settings". */
 export function RunSettingsPanel({
@@ -91,15 +87,15 @@ export function RunSettingsPanel({
               {numbers(clusterSettings)}
             </Group>
             <Group title="Building shipments">{numbers(solverSettings)}</Group>
-            <Group title="Sharing out stock">
+            <Group title="Allocating stock">
               <Pick label="Who gets it first" value={settings.allocation_strategy} items={allocationItems} onChange={allocation_strategy => onChange({ allocation_strategy })} />
               <Pick label="Partly filled orders" value={settings.fulfillment_policy} items={fulfillmentItems} onChange={fulfillment_policy => onChange({ fulfillment_policy })} />
             </Group>
             <Group title="Checks before a run">
-              {preflightChecks.map(([check, label]) => (
+              {checks.map(check => (
                 <Pick
                   key={check}
-                  label={label}
+                  label={preflightChecks[check].title}
                   value={settings.preflight[check]}
                   items={preflightItems}
                   onChange={value => onChange({ preflight: { ...settings.preflight, [check]: value } })}

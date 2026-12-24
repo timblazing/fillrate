@@ -14,7 +14,7 @@ import { JobStatusBadge } from "@/components/lab/job-status"
 import { usePolled } from "@/hooks/use-polled"
 import { StepsPanel } from "@/components/lab/pipeline-stages"
 import { CoordinateSourceFlag } from "@/components/lab/provenance-badge"
-import { ClusterSwatch, TruckTag } from "@/components/lab/route-swatch"
+import { ClusterSwatch } from "@/components/lab/route-swatch"
 import { type StockRow, StockTable } from "@/components/lab/stock-table"
 import { FillBandLegend, FillPercent, ShipmentFill, TrailerFill } from "@/components/lab/trailer-fill"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -25,7 +25,7 @@ import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs"
 import { toastManager } from "@/components/ui/toast"
-import { allocationSettingsLabel, COST_FALLBACK, failureCopy, legRule, preflightChecks, reasonGroup, reasonLabel, runSettingsLine, shipmentLabel, shipments, type UnshippedGroup, unshippedGroups } from "@/lib/copy"
+import { allocationSettingsLabel, COST_FALLBACK, diagnosticMessage, failureCopy, failureMessage, legRule, plainEvidence, preflightChecks, preflightMessage, reasonGroup, reasonLabel, runSettingsLine, shipmentLabel, shipments, type UnshippedGroup, unshippedGroups } from "@/lib/copy"
 import type { RunDetail } from "@/lib/server/runs"
 import { METERS_PER_MILE } from "@/lib/shipment-sheet"
 import { FILL_LOW, fillBand, formatCount, formatFeet, formatMiles, formatMoney, formatPercent, formatWhen, plural, travelBasis } from "@/lib/units"
@@ -46,9 +46,9 @@ type PipelineDetail = Extract<RunDetail, { kind: "pipeline" }>
 export type { Rerun }
 
 const strategyLabel = (summary: RunSummary) =>
-  summary.clustering.strategy === "h3" ? `H3 cells · resolution ${summary.clustering.h3_resolution}`
-  : summary.clustering.strategy === "none" ? "No clustering (baseline)"
-  : summary.clustering.requested_k ? `k = ${summary.clustering.requested_k} (fixed)` : `Auto k = ${summary.clustering.selected_k ?? 0}`
+  summary.clustering.strategy === "h3" ? "Fixed map grid"
+  : summary.clustering.strategy === "none" ? "No grouping"
+  : summary.clustering.requested_k ? "Number you set" : "Chosen automatically"
 
 // Polls the run every 2 s while it is active (5 s after the first minute), pausing while the tab is hidden.
 const useRun = (initial: PipelineDetail) =>
@@ -120,19 +120,22 @@ export function RunView({ initial, scenario, rerun, scenarioHref = null }: { ini
         <Alert variant="error">
           <AlertTitle>{failure.title}</AlertTitle>
           <AlertDescription>
-            <p>{String(run.failure?.message ?? "The optimizer reported a failure.")}</p>
+            {failureMessage(failureCode, run.failure?.message) && <p>{failureMessage(failureCode, run.failure?.message)}</p>}
             <p>
               {failure.next}
               {!rerun && " Start a new run from the scenario."}
             </p>
-            <p className="font-mono text-[11px]">code {failureCode}</p>
+            <details className="text-xs">
+              <summary className="w-fit cursor-pointer">Technical details</summary>
+              <p className="mt-1 font-mono">code {failureCode}</p>
+            </details>
           </AlertDescription>
         </Alert>
       )}
       {run.status === "cancelled" && (
         <Alert>
           <AlertTitle>Cancelled</AlertTitle>
-          <AlertDescription>The solver process was stopped. Nothing from this run is counted as planned.{rerun ? " Run again starts a new run with the same version and settings." : ""}</AlertDescription>
+          <AlertDescription>The run was stopped, so nothing in it counts as planned.</AlertDescription>
         </Alert>
       )}
       {run.summary && <Results summary={run.summary} runId={run.id} geo={geo} />}
@@ -156,14 +159,14 @@ function ExportMenu({ id, scenarioHref }: { id: string; scenarioHref: string | n
           </MenuItem>
         )}
         {[
-          ["format=json", "Run JSON (inputs, results)"],
+          ["format=json", "Full run, JSON"],
           ["format=csv&table=sheet", "Shipment sheets CSV"],
-          ["format=csv&table=loads", "Shipment lines CSV (loads)"],
-          ["format=csv&table=unplanned", "Unshipped lines CSV (unplanned)"],
-          ["format=csv&table=clusters", "Clusters CSV"],
-          ["format=csv&table=products", "Stock reconciliation CSV"],
-          ["format=geojson", "GeoJSON routes (schematic lines)"],
-          ["format=python", "Python replay bundle (.zip)"],
+          ["format=csv&table=loads", "Shipment lines CSV"],
+          ["format=csv&table=unplanned", "Unshipped lines CSV"],
+          ["format=csv&table=clusters", "Areas CSV"],
+          ["format=csv&table=products", "Stock CSV"],
+          ["format=geojson", "Map routes, GeoJSON (straight lines)"],
+          ["format=python", "Rerun it in Python (.zip)"],
         ].map(([q, label]) => (
           <MenuItem key={q} render={<a href={href(q)} download />}>
             {label}
@@ -186,7 +189,7 @@ function Progress({ run }: { run: PipelineDetail }) {
   return (
     <div className="bg-card flex items-center gap-3 rounded-xl border px-4 py-3 text-sm" role="status">
       <Loader className="text-info size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-      {run.status === "queued" ? "Waiting for the earlier runs to finish…" : "Solving…"}
+      {run.status === "queued" ? "Waiting for the earlier runs to finish…" : "Planning shipments…"}
       <span className="text-muted-foreground tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
     </div>
   )
@@ -199,18 +202,18 @@ function CompletedSteps({ summary }: { summary: RunSummary }) {
   const ordered = summary.products.reduce((n, p) => n + p.ordered, 0)
   const flagged = (summary.preflight ?? []).length
   const steps: [string, string, string][] = [
-    ["Preflight", flagged ? `${flagged} ${flagged === 1 ? "check" : "checks"} flagged` : "no issues", "data and policy checks"],
+    ["Checks", flagged ? plural(flagged, "warning") : "No issues", "before the run"],
     ["Allocation", `${formatCount(allocated)} of ${formatCount(ordered)}`, `pieces · ${allocationSettingsLabel(summary.settings)}`],
-    ["Aggregation", formatCount(t.locations), `${t.locations === 1 ? "stop" : "stops"} with stock${t.visits > t.locations ? ` · ${formatCount(t.visits)} visits (oversize stops split)` : ""}`],
-    ["Clustering", formatCount(summary.clustering.effective_cluster_count), `clusters · ${strategyLabel(summary)}`],
-    ["Travel", travelBasis(summary.travel, summary.settings.travel_circuity).step, travelBasis(summary.travel, summary.settings.travel_circuity).unit],
-    ["Solve", formatCount(t.trucks), t.trucks === 1 ? "shipment" : "shipments"],
-    ["Validation", summary.validity === "valid" ? "valid" : "invalid", `coverage ${summary.coverage}`],
-    ["Summary", formatMoney(t.planned_cents, { compact: true }), "planned revenue"],
+    ["Stops", formatCount(t.locations), `with stock${t.visits > t.locations ? ` · ${formatCount(t.visits)} visits` : ""}`],
+    ["Areas", formatCount(summary.clustering.effective_cluster_count), strategyLabel(summary)],
+    ["Miles", travelBasis(summary.travel, summary.settings.travel_circuity).step, travelBasis(summary.travel, summary.settings.travel_circuity).unit],
+    ["Shipments", formatCount(t.trucks), "built"],
+    ["Plan check", summary.validity === "valid" ? "Passed" : "Failed", { complete: "everything ships", partial: "some left over", empty: "nothing to ship" }[summary.coverage as "complete"] ?? ""],
+    ["Revenue", formatMoney(t.planned_cents, { compact: true }), "planned"],
   ]
   return (
     <Tile>
-    <ol className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 sm:grid-cols-4 lg:grid-cols-8" aria-label="Pipeline steps">
+    <ol className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 sm:grid-cols-4 lg:grid-cols-8" aria-label="Run steps">
       {steps.map(([label, value, detail]) => (
         <li key={label} className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-medium">
@@ -271,14 +274,14 @@ export function Results({ summary, runId, geo, compact = false, activeTab, onTab
             ),
             foot: `${formatMoney(t.allocated_cents, { compact: true })} allocated · ${formatMoney(t.ordered_cents, { compact: true })} ordered`,
           },
-          { label: "Shipments", value: formatCount(t.trucks), foot: <BoundsNote total={t.capacity_lower_bound} perCluster={t.sum_cluster_lower_bounds} trucks={t.trucks} /> },
+          { label: "Shipments", value: formatCount(t.trucks), foot: <BoundsNote total={t.capacity_lower_bound} perCluster={t.sum_cluster_lower_bounds} /> },
           {
             label: "Trailer fill",
             value: t.avg_fill == null ? "n/a" : formatPercent(t.avg_fill),
             foot: t.min_fill == null ? undefined : `Lowest ${formatPercent(t.min_fill)} · ${lowCount} under ${formatPercent(FILL_LOW)}`,
           },
           { label: "Loaded miles", value: miles(t.loaded_distance_m), foot: travelBasis(summary.travel, summary.settings.travel_circuity).note },
-          { label: "Clusters", value: formatCount(summary.clustering.effective_cluster_count), foot: strategyLabel(summary) },
+          { label: "Areas", value: formatCount(summary.clustering.effective_cluster_count), foot: strategyLabel(summary) },
         ]}
       />
 
@@ -301,7 +304,7 @@ export function Results({ summary, runId, geo, compact = false, activeTab, onTab
               Unshipped{unshippedAmount ? ` (${formatMoney(unshippedAmount, { compact: true })})` : ""}
             </TabsTab>
             <TabsTab value="stock">Stock</TabsTab>
-            <TabsTab value="provenance">Provenance</TabsTab>
+            <TabsTab value="provenance">Details</TabsTab>
           </TabsList>
         </div>}
         <TabsPanel value="map" className="pt-3">
@@ -311,9 +314,9 @@ export function Results({ summary, runId, geo, compact = false, activeTab, onTab
                 <RunMap summary={summary} cluster={cluster} truck={truck} onSelectCluster={setCluster} h3Resolution={hexes ? 5 : null} road={road} />
               </MapTile>
               <RoadGeometryStatus geo={geo} summary={summary} truckId={truck} />
-              <label title="Resolution 5 cells shaded by stop count. Display only; does not change clusters." className="text-muted-foreground flex items-center gap-2 text-xs">
+              <label title="Shades the map by how many stops are there. Does not change the plan." className="text-muted-foreground flex items-center gap-2 text-xs">
                 <Switch checked={hexes} onCheckedChange={setHexes} />
-                H3 density layer
+                Show stop density
               </label>
             </div>
             <ClusterTable summary={summary} cluster={cluster} onSelect={setCluster} onShowShipments={() => setTab("shipments")} />
@@ -349,14 +352,11 @@ function ResultsTabs({ compact, value, onValueChange, children }: {
   return compact ? <Fragment>{children}</Fragment> : <Tabs value={value} onValueChange={(v) => onValueChange(String(v))}>{children}</Tabs>
 }
 
-/** Capacity lower bounds (spec §8a): their difference is the increase in the bound from partitioning, not proof of extra trucks. */
-function BoundsNote({ total, perCluster, trucks }: { total: number; perCluster: number; trucks: number }) {
-  const extra = perCluster - total
+/** The fewest trailers the load could fill, with stops kept in their areas (spec §8a). */
+function BoundsNote({ total, perCluster }: { total: number; perCluster: number }) {
   return (
-    <span title="ceil(total load ÷ trailer) and the sum of the same bound per cluster. Equality with the shipment count certifies the count, not the miles.">
-      At least {total} by trailer capacity
-      {extra > 0 ? `; ${perCluster} summed per cluster (+${extra} from partitioning)` : ""}
-      {trucks === perCluster ? " · count at the bound" : ""}
+    <span title={perCluster > total ? `Trailer space alone needs ${formatCount(total)}; keeping areas apart needs ${formatCount(perCluster)}.` : undefined}>
+      Trailer space needs at least {formatCount(perCluster)}
     </span>
   )
 }
@@ -366,19 +366,15 @@ function ValidityAlert({ summary, unplannedPieces }: { summary: RunSummary; unpl
     return (
       <Alert variant="error">
         <AlertTitle>Invalid plan</AlertTitle>
-        <AlertDescription>
-          At least one cluster has no validated shipments, so this plan is not a complete fulfillment. Validated clusters below remain inspectable.
-        </AlertDescription>
+        <AlertDescription>At least one area has no checked shipments. The other areas can still be viewed.</AlertDescription>
       </Alert>
     )
   }
   if (summary.coverage === "partial") {
     return (
       <Alert variant="warning">
-        <AlertTitle>Validated, partial coverage</AlertTitle>
-        <AlertDescription>
-          Every shipment passed independent validation. {plural(unplannedPieces, "allocated piece")} could not be shipped; see Unshipped for the reason and evidence.
-        </AlertDescription>
+        <AlertTitle>Some allocated stock did not ship</AlertTitle>
+        <AlertDescription>{plural(unplannedPieces, "piece")} left over. See Unshipped for why.</AlertDescription>
       </Alert>
     )
   }
@@ -394,20 +390,20 @@ function ValidityAlert({ summary, unplannedPieces }: { summary: RunSummary; unpl
   return null
 }
 
-/** Preflight checks this run recorded. A blocked run fails before this point, so these ran as warnings. */
+/** Warnings from the checks before this run. A blocked run fails before this point, so these ran as warnings. */
 function PreflightNotes({ summary }: { summary: RunSummary }) {
   const found = summary.preflight ?? []
   if (!found.length) return null
   return (
-    <Tile label="Preflight" bodyClassName="px-4 py-2.5">
+    <Tile label="Checks before the run" bodyClassName="px-4 py-2.5">
       <ul className="flex flex-col gap-1">
         {found.map((f) => (
           <li key={f.check} className="flex flex-wrap items-baseline gap-2 text-xs">
             <Badge variant="warning" size="sm">
-              {preflightChecks[f.check].blocking ? "Blocking check, warned" : "Warning"}
+              Warning
             </Badge>
             <span className="font-medium">{preflightChecks[f.check].title}</span>
-            <span className="text-muted-foreground">{f.message}</span>
+            <span className="text-muted-foreground">{preflightMessage(f)}</span>
           </li>
         ))}
       </ul>
@@ -422,12 +418,12 @@ function ClusterTable({ summary, cluster, onSelect, onShowShipments }: { summary
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Cluster</TableHead>
-              <TableHead className="text-right">Revenue</TableHead>
+              <TableHead>Area</TableHead>
+              <TableHead className="text-right">Planned revenue</TableHead>
               <TableHead className="text-right">Shipments</TableHead>
               <TableHead>Fill (avg · lowest)</TableHead>
               <TableHead className="text-right">Stops</TableHead>
-              <TableHead className="text-right">Widest pair</TableHead>
+              <TableHead className="text-right">Width</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -438,7 +434,7 @@ function ClusterTable({ summary, cluster, onSelect, onShowShipments }: { summary
                     type="button"
                     className="focus-visible:ring-ring/50 flex items-center gap-2 rounded outline-none focus-visible:ring-2"
                     aria-pressed={cluster === c.id}
-                    aria-label={`Cluster ${i + 1}`}
+                    aria-label={`Area ${i + 1}`}
                     onClick={(e) => {
                       e.stopPropagation()
                       onSelect(cluster === c.id ? null : c.id)
@@ -447,7 +443,7 @@ function ClusterTable({ summary, cluster, onSelect, onShowShipments }: { summary
                     <ClusterSwatch cluster={i + 1} size="sm" />
                     {c.status !== "validated" && (
                       <Badge variant={c.status === "nothing_to_solve" ? "warning" : "error"}>
-                        {c.status === "nothing_to_solve" ? (c.visit_count ? "unreachable" : "empty") : c.status.replaceAll("_", " ")}
+                        {c.status === "nothing_to_solve" ? (c.visit_count ? "too far" : "empty") : c.status === "no_candidate" ? "no plan" : "failed check"}
                       </Badge>
                     )}
                   </button>
@@ -477,12 +473,12 @@ function ClusterTable({ summary, cluster, onSelect, onShowShipments }: { summary
       <div className="flex flex-wrap items-center gap-3 px-1">
         <FillBandLegend />
         <Button size="xs" variant="ghost" className="ml-auto" onClick={onShowShipments}>
-          {cluster ? "Shipments in this cluster" : "All shipments"}
+          {cluster ? "Shipments in this area" : "All shipments"}
         </Button>
       </div>
       <p className="text-muted-foreground px-1 text-xs">
-        {legRule(miles(summary.settings.max_leg_m))} Widest pair is a tightness measure, not a limit
-        {summary.settings.max_cluster_diameter_m ? ` (the optional diameter policy is on: ${miles(summary.settings.max_cluster_diameter_m)})` : ""}.
+        {legRule(miles(summary.settings.max_leg_m))}
+        {summary.settings.max_cluster_diameter_m ? ` Areas can be up to ${miles(summary.settings.max_cluster_diameter_m)} wide.` : ""}
       </p>
     </div>
   )
@@ -523,7 +519,7 @@ function ShipmentTable({
         {cluster ? (
           <>
             <span className="flex items-center gap-1.5">
-              <ClusterSwatch cluster={clusterIndex(cluster)} size="sm" /> {shipments(rows.length)} in this cluster
+              <ClusterSwatch cluster={clusterIndex(cluster)} size="sm" /> {shipments(rows.length)} in this area
             </span>
             <Button size="xs" variant="ghost" onClick={onClearCluster}>
               Show all
@@ -564,7 +560,7 @@ function ShipmentTable({
                     }}
                   >
                     <span className="font-medium">{shipmentLabel(number.get(x.id) ?? 0)}</span>
-                    <TruckTag id={x.id} cluster={clusterIndex(x.cluster_id)} className="text-muted-foreground text-[11px] font-normal" />
+                    <span className="text-muted-foreground text-[11px]">Area {clusterIndex(x.cluster_id)}</span>
                   </button>
                 </TableCell>
                 <TableCell>
@@ -611,7 +607,7 @@ function ShipmentTable({
       {selected ? (
         <ShipmentDetail summary={summary} truck={selected} index={number.get(selected.id) ?? 0} cluster={clusterIndex(selected.cluster_id)} runId={runId} />
       ) : (
-        <p className="text-muted-foreground px-1 text-xs">Select a shipment to see its trailer and stops in visit order.</p>
+        <p className="text-muted-foreground px-1 text-xs">Select a shipment to see its stops.</p>
       )}
     </div>
   )
@@ -623,7 +619,7 @@ function ShipmentDetail({ summary, truck, index, cluster, runId }: { summary: Ru
     <Tile label={`${shipmentLabel(index)} detail`} bodyClassName="gap-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="font-medium">{shipmentLabel(index)}</h3>
-        <TruckTag id={truck.id} cluster={cluster} className="text-muted-foreground" />
+        <span className="text-muted-foreground text-xs">Area {cluster}</span>
         <span className="text-muted-foreground text-xs tabular-nums">
           {plural(truck.visits.length, "stop")} · {miles(truck.distance_m)} loaded · {formatMoney(truck.amount_cents)}
         </span>
@@ -650,12 +646,12 @@ function ShipmentDetail({ summary, truck, index, cluster, runId }: { summary: Ru
               <span className="text-muted-foreground block truncate font-mono text-[11px]">{[...new Set(v.lines.map((l) => l.order_id))].join(", ")}</span>
             </span>
             <span className="text-right font-mono text-xs tabular-nums">
-              {formatFeet(v.load)} · {miles(v.leg_m)} {v.sequence === 1 ? "from depot" : "leg"}
+              {formatFeet(v.load)} · {miles(v.leg_m)} {v.sequence === 1 ? "from depot" : "from last stop"}
             </span>
           </li>
         ))}
       </ol>
-      <p className="text-muted-foreground text-[11px]">Open route: no return to the depot.</p>
+      <p className="text-muted-foreground text-[11px]">No return to the depot.</p>
     </Tile>
   )
 }
@@ -712,12 +708,12 @@ function UnshippedTable({ summary }: { summary: RunSummary }) {
           <TableHeader>
             <TableRow>
               <TableHead>Line</TableHead>
-              <TableHead>Location</TableHead>
+              <TableHead>Stop</TableHead>
               <TableHead>Product</TableHead>
               <TableHead className="text-right">Pieces</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
+              <TableHead className="text-right">Value</TableHead>
               <TableHead>Reason</TableHead>
-              <TableHead>Evidence</TableHead>
+              <TableHead>Why</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -738,9 +734,8 @@ function UnshippedTable({ summary }: { summary: RunSummary }) {
                   <TableCell className="text-right tabular-nums">{formatMoney(u.amount_cents)}</TableCell>
                   <TableCell>
                     <Badge variant={u.reason === "stock_shortage" ? "outline" : "warning"}>{reasonLabel[u.reason]}</Badge>
-                    <div className="text-muted-foreground mt-1 text-[11px]">step: {u.stage}</div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground max-w-sm text-xs whitespace-normal">{u.evidence}</TableCell>
+                  <TableCell className="text-muted-foreground max-w-sm text-xs whitespace-normal">{plainEvidence(u.evidence)}</TableCell>
                 </TableRow>
               )
             })}
@@ -768,72 +763,70 @@ function StockCoverage({ summary }: { summary: RunSummary }) {
     <div className="flex flex-col gap-2">
       <StockTable rows={rows} />
       <p className="text-muted-foreground text-xs">
-        Fill rate is allocated ÷ ordered pieces (N/A when nothing was ordered). Pieces reconcile per product: ordered = excluded + short + allocated;
-        allocated = shipped + allocated-unshipped; on hand = allocated + left in stock. Allocation is an experiment against a stock snapshot, not a
-        reservation. The details button has on-hand vs ordered and dollars short.
+        Allocation tries out a stock snapshot; it does not reserve stock.
       </p>
     </div>
   )
 }
 
-/** Strategy, policy and run time (spec §8). Runs before M5 have no record. */
-function allocationProvenance(summary: RunSummary) {
-  const a = summary.allocation
-  if (!a) return `${allocationSettingsLabel(summary.settings)} (run predates allocation provenance)`
-  return `${allocationSettingsLabel(summary.settings)}; deterministic heuristic, ${a.runtime_s.toFixed(2)} s`
-}
-
+/** What the plan assumed, in words, with the exact values folded underneath. */
 function Provenance({ summary }: { summary: RunSummary }) {
   const s = summary.settings
   const policy = s.preflight
+  const recorded = summary.travel && summary.travel.mode !== "estimated"
   const rows: [string, string][] = [
-    ["Result", `${summary.validity === "valid" ? "Every shipment passed independent validation" : "Not every cluster has validated shipments"}. Shipment count and miles are the best found, not proven optimal.`],
+    ["Plan check", `${summary.validity === "valid" ? "Every shipment passed" : "Not every area has checked shipments"}. Shipment count and miles are the best found, not proven best.`],
     [
-      "Objective",
+      "Aim",
       s.objective === "trucks_then_distance"
-        ? `Fewest trucks, then fewest miles (derived penalty F = n·L + 1 per cluster). ${COST_FALLBACK}`
+        ? `Fewest shipments, then fewest miles. ${COST_FALLBACK}`
         : s.objective === "cost"
-          ? `Lowest cost: ${formatMoney(s.cost_per_truck_cents ?? 0)} per truck, ${formatMoney(s.cost_per_mile_cents ?? 0)} per mile`
-          : `Weighted distance (${s.weighted_truck_penalty_m} m per truck)`,
+          ? `Lowest cost: ${formatMoney(s.cost_per_truck_cents ?? 0)} per shipment, ${formatMoney(s.cost_per_mile_cents ?? 0)} per mile`
+          : `Fewest miles, each shipment counts as ${miles(s.weighted_truck_penalty_m ?? 0)}`,
     ],
-    ["Allocation", allocationProvenance(summary)],
-    ["Trailer", `${formatFeet(s.trailer_capacity, 0)}, linear feet only, open routes`],
+    ["Allocation", allocationSettingsLabel(s)],
+    ["Trailer", `${formatFeet(s.trailer_capacity, 0)}, by length only`],
+    ["Miles", recorded ? "Recorded by an older version of Fillrate" : `Estimated: straight line × ${s.travel_circuity}`],
+    ["Longest single drive", `${miles(s.max_leg_m)}, including depot to first stop`],
+    ["Widest area", s.max_cluster_diameter_m ? miles(s.max_cluster_diameter_m) : "No limit"],
     [
-      "Travel",
-      summary.travel && summary.travel.mode !== "estimated"
-        ? "Recorded travel matrix (an older version of Fillrate)"
-        : `Estimated: haversine × ${s.travel_circuity} at a constant speed`,
-    ],
-    ["Max single drive", `${miles(s.max_leg_m)}, including depot → first stop (not the return)`],
-    ["Cluster diameter", s.max_cluster_diameter_m ? `Optional policy on: ${miles(s.max_cluster_diameter_m)} widest pair (haversine × ${s.cluster_circuity})` : "Off (optional policy)"],
-    [
-      "Preflight",
+      "Checks",
       policy
-        ? `No coordinates: ${policy.missing_coordinates} · no route within ${miles(s.max_leg_m)} per drive: ${policy.far_from_depot} · stop over one trailer: ${policy.oversize_stop} · placed by ZIP only: ${policy.approximate_coordinates ?? "warn"} · reached through another stop: warn`
+        ? ([
+            ["not on the map", policy.missing_coordinates],
+            ["too far", policy.far_from_depot],
+            ["bigger than one trailer", policy.oversize_stop],
+            ["placed by ZIP code", policy.approximate_coordinates ?? "warn"],
+          ] as const).map(([name, action]) => `Stops ${name}: ${action === "block" ? "stop the run" : "warn"}`).join(" · ")
         : "Not recorded",
     ],
-    ["Excluded by user", s.excluded_line_ids?.length ? plural(s.excluded_line_ids.length, "line") : "none"],
-    ["Clustering", `k-means on 3D unit vectors, seed ${s.kmeans_seed}, n_init ${s.kmeans_n_init}; ${summary.clustering.fits} fits${summary.clustering.repairs.length ? `, ${summary.clustering.repairs.length} repairs` : ""}`],
+    ["Left out by you", s.excluded_line_ids?.length ? plural(s.excluded_line_ids.length, "line") : "None"],
+  ]
+  const a = summary.allocation
+  const technical: [string, string][] = [
+    ["Grouping", summary.clustering.strategy === "h3" ? `h3, resolution ${summary.clustering.h3_resolution}` : summary.clustering.strategy === "none" ? "none" : `kmeans, k ${summary.clustering.selected_k}, seed ${s.kmeans_seed}, n_init ${s.kmeans_n_init}, ${summary.clustering.fits} fits, ${summary.clustering.repairs.length} repairs`],
     ["Solver", `PyVRP ${summary.versions.pyvrp}, seed ${s.solver_seed}, ${s.solver_max_iterations ? `${s.solver_max_iterations} iterations or ` : ""}${s.solver_time_limit_s} s per cluster`],
-    ["Display", `Low fill under ${formatPercent(FILL_LOW)} (display setting, never sent to the solver)`],
+    ["Distance", recorded ? "recorded matrix" : `haversine × ${s.travel_circuity}, width haversine × ${s.cluster_circuity}`],
+    ["Allocation", `${s.allocation_strategy ?? "order_date_then_value"}, ${s.fulfillment_policy ?? "piece"}${a ? `, ${a.runtime_s.toFixed(2)} s` : ""}`],
     ["Versions", Object.entries(summary.versions).map(([k, v]) => `${k} ${v}`).join(" · ")],
   ]
+  const list = (items: [string, string][]) => (
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+      {items.map(([k, v], i) => (
+        <div key={`${k}-${i}`} className="contents">
+          <dt className="text-muted-foreground">{k}</dt>
+          <dd className="break-words">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
   return (
-    <Tile className="max-w-4xl">
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 p-4 text-sm">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-        {summary.diagnostics.map((d) => (
-          <div key={d.code} className="contents">
-            <dt className="text-muted-foreground">Note</dt>
-            <dd>{d.message}</dd>
-          </div>
-        ))}
-      </dl>
+    <Tile className="max-w-4xl" bodyClassName="gap-4 p-4">
+      {list([...rows, ...summary.diagnostics.map((d): [string, string] => ["Note", diagnosticMessage(d)])])}
+      <details>
+        <summary className="w-fit cursor-pointer text-sm font-medium">Technical details</summary>
+        <div className="mt-3">{list(technical)}</div>
+      </details>
     </Tile>
   )
 }

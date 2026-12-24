@@ -49,27 +49,29 @@ export function TruckRouteTimeline({
       ? `At ${depotLabel}, departing with ${formatFeet(state.load)} on board`
       : state.phase === "service"
         ? scheduled
-          ? `At stop ${(state.stopIndex ?? 0) + 1}, ${stops[state.stopIndex ?? 0].label}: serving (${formatDriveTime(stops[state.stopIndex ?? 0].serviceS)}), ${formatFeet(state.load)} on board after delivery`
-          : `At stop ${(state.stopIndex ?? 0) + 1}, ${stops[state.stopIndex ?? 0].label}: service time not modeled (0 s), ${formatFeet(state.load)} on board after delivery`
+          ? `At stop ${(state.stopIndex ?? 0) + 1}, ${stops[state.stopIndex ?? 0].label}: unloading (${formatDriveTime(stops[state.stopIndex ?? 0].serviceS)}), ${formatFeet(state.load)} on board after delivery`
+          : `At stop ${(state.stopIndex ?? 0) + 1}, ${stops[state.stopIndex ?? 0].label}: ${formatFeet(state.load)} on board after delivery`
         : state.phase === "wait"
           ? `Waiting at stop ${(state.stopIndex ?? 0) + 1}, ${stops[state.stopIndex ?? 0].label}, for its window to open at ${stops[state.stopIndex ?? 0].window?.earliest ?? "?"}, ${formatFeet(state.load)} on board`
-        : `Driving to stop ${(state.stopIndex ?? 0) + 1}, ${stops[state.stopIndex ?? 0].label}, ${Math.round(state.fraction * 100)}% of the leg, ${formatFeet(state.load)} on board`
+        : `Driving to stop ${(state.stopIndex ?? 0) + 1}, ${stops[state.stopIndex ?? 0].label}, ${Math.round(state.fraction * 100)}% of the way, ${formatFeet(state.load)} on board`
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-3", className)}>
       <dl className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
         <div className="flex gap-1.5">
-          <dt className="font-medium">Timing</dt>
+          <dt className="font-medium">Drive times</dt>
           <dd>{timed ? source.timing : "unavailable"}</dd>
         </div>
         <div className="flex gap-1.5">
           <dt className="font-medium">Path</dt>
           <dd>{source.geometry}</dd>
         </div>
-        <div className="flex gap-1.5">
-          <dt className="font-medium">Service</dt>
-          <dd>{scheduled ? "service durations and windows from the scenario" : "service time not modeled (0 s), no waiting"}</dd>
-        </div>
+        {!scheduled && (
+          <div className="flex gap-1.5">
+            <dt className="font-medium">Stops</dt>
+            <dd>No unloading or waiting time counted</dd>
+          </div>
+        )}
         {scheduled && clock && (
           <div className="flex gap-1.5">
             <dt className="font-medium">Clock</dt>
@@ -85,8 +87,7 @@ export function TruckRouteTimeline({
           <Info aria-hidden />
           <AlertTitle>Drive times are unavailable for this shipment</AlertTitle>
           <AlertDescription>
-            This result was saved before leg durations were recorded, so no arrival times or cursor are shown. Loads before and after each stop are still
-            exact. Start a new run to get timing.
+            This is an older result. Start a new run to get arrival times.
           </AlertDescription>
         </Alert>
       )}
@@ -107,7 +108,7 @@ export function TruckRouteTimeline({
             </div>
           </div>
           <Slider
-            aria-label="Route cursor"
+            aria-label="Position along the route"
             min={0}
             max={Math.max(totalS ?? 0, 1)}
             step={stepS}
@@ -119,7 +120,7 @@ export function TruckRouteTimeline({
           <p className="text-muted-foreground text-xs" role="status" aria-live="polite">
             {status}
           </p>
-          <p className="text-muted-foreground text-[11px]">Arrow keys move the cursor, Page Up/Down moves faster, Home and End jump to departure and the last stop.</p>
+          <p className="text-muted-foreground text-[11px]">Arrow keys move the truck.</p>
         </div>
       )}
 
@@ -141,26 +142,21 @@ export function TruckRouteTimeline({
               <dl className="text-muted-foreground mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 pl-7 text-xs">
                 <dt>Drive</dt>
                 <dd className="tabular-nums">
-                  {s.legS == null ? "time unavailable" : formatDriveTime(s.legS)} · {formatMiles(s.legM / METERS_PER_MILE)} {s.sequence === 1 ? "from depot" : "leg"}
+                  {s.legS == null ? "time unavailable" : formatDriveTime(s.legS)} · {formatMiles(s.legM / METERS_PER_MILE)} {s.sequence === 1 ? "from depot" : "from last stop"}
                 </dd>
                 {scheduled ? (
                   <>
                     <dt>Wait</dt>
                     <dd className="tabular-nums">{s.waitS > 0 ? `${formatDriveTime(s.waitS)} until the window opens` : "none"}</dd>
-                    <dt>Service</dt>
+                    <dt>Unload</dt>
                     <dd className="tabular-nums">
                       {s.serviceS > 0 ? formatDriveTime(s.serviceS) : "none"}
                       {s.departClock && ` · leaves ${s.departClock}`}
                     </dd>
                     <dt>Window</dt>
-                    <dd className="tabular-nums">{s.window ? `${s.window.earliest}–${s.window.latest} · ${formatDriveTime(s.window.slackS)} slack` : "none"}</dd>
+                    <dd className="tabular-nums">{s.window ? `${s.window.earliest}–${s.window.latest} · ${formatDriveTime(s.window.slackS)} to spare` : "none"}</dd>
                   </>
-                ) : (
-                  <>
-                    <dt>Service</dt>
-                    <dd>not modeled (0 s)</dd>
-                  </>
-                )}
+                ) : null}
                 <dt>Load</dt>
                 <dd className="tabular-nums">
                   {formatFeet(s.loadBefore)} → {formatFeet(s.loadAfter)} ({formatFeet(s.delivered)} delivered)
@@ -183,7 +179,7 @@ export function TruckRouteTimeline({
         })}
         <li className="text-muted-foreground flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs">
           <Warehouse className="size-4 shrink-0" aria-hidden />
-          <span>Return to {depotLabel}: not planned. Open route; the solver adds no return leg, so none is timed.</span>
+          <span>No return trip to {depotLabel}.</span>
         </li>
       </ol>
     </div>

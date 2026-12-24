@@ -36,7 +36,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/runs/[id]
     }
     if (format === "geojson") {
       const detail = runDetail(store, id)
-      if (detail.kind !== "pipeline" || detail.status !== "succeeded" || !detail.summary) throw new ApiError(409, "run_not_succeeded", "Only succeeded pipeline runs with results can be exported in this format.")
+      if (detail.kind !== "pipeline" || detail.status !== "succeeded" || !detail.summary) throw new ApiError(409, "run_not_succeeded", "Only finished runs can be exported in this format.")
       const summary = detail.summary
       return new Response(JSON.stringify(buildRouteGeoJson(id, summary)), {
         headers: { "Cache-Control": "private, no-store", "content-type": "application/geo+json", "content-disposition": `attachment; filename="${name}.geojson"` },
@@ -48,7 +48,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/v1/runs/[id]
         zip = replayBundle(store, id, process.env.OPTIMIZER_SOURCE_DIR ?? join(process.cwd(), "../../services/optimizer"))
       } catch (error) {
         const code = error instanceof Error ? error.message : "error"
-        if (code === "run_not_replayable") throw new ApiError(409, code, "Only succeeded pipeline runs and k explorer jobs can be replayed.")
+        if (code === "run_not_replayable") throw new ApiError(409, code, "Only finished runs can be rerun.")
         if (code === "bundle_too_large") throw new ApiError(413, code, "This run is too large for a replay bundle; use the JSON export.")
         throw error
       }

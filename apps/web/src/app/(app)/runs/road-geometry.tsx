@@ -78,30 +78,30 @@ export function RoadGeometryStatus({ geo, summary, truckId }: { geo: RoadGeometr
         </span>
       ) : geo.error ? (
         <>
-          <span title={geo.error} data-testid="road-geometry-error">Road path unavailable · Estimated path shown</span>
-          {stops && <Button size="sm" variant="ghost" onClick={() => load(truckId, stops)}>Retry road path</Button>}
+          <span title={geo.error} data-testid="road-geometry-error">No road route available · Showing the estimate</span>
+          {stops && <Button size="sm" variant="ghost" onClick={() => load(truckId, stops)}>Try again</Button>}
         </>
       ) : !stops ? (
-        <span>A stop has no coordinates · Estimated path shown</span>
+        <span>A stop is not on the map · Showing the estimate</span>
       ) : (
-        <><Spinner className="size-3" /> Loading road path</>
+        <><Spinner className="size-3" /> Loading road route</>
       )}
     </div>
   )
 }
 
-/** Legend for the route layers: line style differs (solid road, dashed schematic), not only color. Credits Valhalla and OSM while a road path is shown. */
+/** Legend for the route layers: line style differs (solid road, dashed straight), not only color. Credits Valhalla and OSM while a road path is shown. */
 export function RouteLegend({ road, schematic, color }: { road: boolean; schematic: boolean; color?: string }) {
   const stroke = color ?? "currentColor"
   return (
     <>
-      <ul className="bg-background/90 absolute bottom-6 left-2 flex max-w-[min(32rem,calc(100%-1rem))] flex-col gap-1 rounded-md px-2 py-1 text-[11px] backdrop-blur" aria-label="Route layers" data-testid="route-legend">
+      <ul className="bg-background/90 absolute bottom-6 left-2 flex max-w-[min(32rem,calc(100%-1rem))] flex-col gap-1 rounded-md px-2 py-1 text-[11px] backdrop-blur" aria-label="Route lines" data-testid="route-legend">
         {road && (
           <li className="flex items-center gap-2" data-layer="valhalla_road">
             <svg width="28" height="8" aria-hidden className="shrink-0">
               <line x1="0" y1="4" x2="28" y2="4" stroke={stroke} strokeWidth="3.5" />
             </svg>
-            <span className="min-w-0">Road path (Valhalla truck)</span>
+            <span className="min-w-0">Road route</span>
           </li>
         )}
         {schematic && (
@@ -109,7 +109,7 @@ export function RouteLegend({ road, schematic, color }: { road: boolean; schemat
             <svg width="28" height="8" aria-hidden className="shrink-0">
               <line x1="0" y1="4" x2="28" y2="4" stroke={stroke} strokeWidth="2" strokeDasharray="4 3" />
             </svg>
-            <span>Schematic straight line</span>
+            <span>Straight line, not a road</span>
           </li>
         )}
       </ul>
