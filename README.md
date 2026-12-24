@@ -26,7 +26,7 @@ Distances are straight-line miles × a road-mile factor (default 1.2). Roads nev
 
 | | |
 |---|---|
-| ![Input inspection: stop distribution, available stock against demand, and open orders](docs/screenshots/inputs.png) | ![Shipments with trailer fill, stops, linear feet, loaded miles and value](docs/screenshots/shipments.png) |
+| ![Inputs: stop distribution, available stock against demand, and open orders](docs/screenshots/inputs.png) | ![Shipments with trailer fill, stops, linear feet, loaded miles and value](docs/screenshots/shipments.png) |
 | **Inputs.** Where the stops are, how much stock covers demand, and the open orders. | **Shipments.** Every truck with its trailer fill, stops, miles and value. |
 | ![Timeline of one shipment along its road path, stop by stop](docs/screenshots/timeline.png) | ![Unshipped lines grouped by reason, with evidence for each](docs/screenshots/unshipped.png) |
 | **Timeline.** Step through a shipment's drive, stop by stop, on its road path. | **Unshipped.** Every line that didn't ship, why, and the evidence. |
@@ -53,7 +53,7 @@ bun run dev                       # terminal 1: http://localhost:3000
 bun run optimizer                 # terminal 2: the Python solver service (127.0.0.1:8000)
 ```
 
-Open http://localhost:3000/scenarios and click **Open lesson, 2,000 orders** to try it.
+Open http://localhost:3000/scenarios and click **Large example, 2,000 orders** to try it.
 
 ## Static public site
 

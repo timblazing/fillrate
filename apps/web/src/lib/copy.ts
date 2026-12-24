@@ -29,9 +29,6 @@ export const EXPORT_NOTE = "Internal names: load/truck = Shipment in the app; un
 export const BEST_TRADEOFF = "Best trade-off"
 export const BEST_TRADEOFF_HINT = "Best trade-off: no other run matches it on every checked measure and beats it on one"
 
-/** Fallback objective copy until both cost rates exist (item 14). */
-export const COST_FALLBACK = "Using fewest shipments, then miles until shipment and mile costs are set."
-
 // ---- Unshipped reason groups (item 10) -----------------------------------------------------------
 
 export type UnshippedGroup = "no-stock" | "leg-limit" | "did-not-fit" | "address" | "other"

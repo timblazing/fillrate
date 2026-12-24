@@ -27,7 +27,7 @@ export class SweepError extends Error {
  */
 export function expandSweep(base: RunSettings, axes: SweepAxes, limit = DEFAULT_MAX_SWEEP_RUNS): SweepRun[] {
   const used = SWEEP_AXES.filter(axis => axes[axis] !== undefined);
-  for (const axis of Object.keys(axes)) if (!(SWEEP_AXES as readonly string[]).includes(axis)) throw new SweepError("invalid_axis", `Unknown setting ${axis}.`);
+  for (const axis of Object.keys(axes)) if (!(SWEEP_AXES as readonly string[]).includes(axis)) throw new SweepError("invalid_axis", `Unknown sweep axis ${axis}.`);
   for (const axis of used) {
     const values = axes[axis]!;
     if (!Array.isArray(values) || values.length === 0 || values.length > 100) throw new SweepError("invalid_axis", `Give 1 to 100 values for ${axis}.`);

@@ -106,7 +106,9 @@ export function SheetView({
           <article key={s.truckId} className="mb-10 break-after-page print:mb-0 print:[&:last-child]:break-after-auto">
             <header className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-1 border-b-2 border-current pb-2">
               <h2 className="text-2xl font-semibold tracking-tight">{shipmentLabel(s.index)}</h2>
-              <span className="font-mono text-sm">{s.truckId}</span>
+              <span className="text-sm">
+                ID <span className="font-mono">{s.truckId}</span>
+              </span>
               <span className="text-sm">Area {s.clusterIndex}</span>
               <span className="ml-auto text-sm">
                 {scenario} · departs {depot}

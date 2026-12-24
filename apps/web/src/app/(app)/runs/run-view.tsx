@@ -25,7 +25,7 @@ import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs"
 import { toastManager } from "@/components/ui/toast"
-import { allocationSettingsLabel, COST_FALLBACK, diagnosticMessage, failureCopy, failureMessage, legRule, plainEvidence, preflightChecks, preflightMessage, reasonGroup, reasonLabel, runSettingsLine, shipmentLabel, shipments, type UnshippedGroup, unshippedGroups } from "@/lib/copy"
+import { allocationSettingsLabel, diagnosticMessage, failureCopy, failureMessage, legRule, plainEvidence, preflightChecks, preflightMessage, reasonGroup, reasonLabel, runSettingsLine, shipmentLabel, shipments, type UnshippedGroup, unshippedGroups } from "@/lib/copy"
 import type { RunDetail } from "@/lib/server/runs"
 import { METERS_PER_MILE } from "@/lib/shipment-sheet"
 import { FILL_LOW, fillBand, formatCount, formatFeet, formatMiles, formatMoney, formatPercent, formatWhen, plural, travelBasis } from "@/lib/units"
@@ -696,7 +696,7 @@ function UnshippedTable({ summary }: { summary: RunSummary }) {
               <div className="text-xs font-medium">{g.label}</div>
               <div className="text-lg tracking-tight tabular-nums">{formatMoney(x?.amount ?? 0, { compact: true })}</div>
               <div className="text-muted-foreground text-[11px] tabular-nums">
-                {formatCount(x?.lines ?? 0)} lines · {formatCount(x?.pieces ?? 0)} pcs
+                {formatCount(x?.lines ?? 0)} {x?.lines === 1 ? "line" : "lines"} · {formatCount(x?.pieces ?? 0)} pcs
               </div>
             </button>
           )
@@ -779,7 +779,7 @@ function Provenance({ summary }: { summary: RunSummary }) {
     [
       "Aim",
       s.objective === "trucks_then_distance"
-        ? `Fewest shipments, then fewest miles. ${COST_FALLBACK}`
+        ? "Fewest shipments, then fewest miles"
         : s.objective === "cost"
           ? `Lowest cost: ${formatMoney(s.cost_per_truck_cents ?? 0)} per shipment, ${formatMoney(s.cost_per_mile_cents ?? 0)} per mile`
           : `Fewest miles, each shipment counts as ${miles(s.weighted_truck_penalty_m ?? 0)}`,
