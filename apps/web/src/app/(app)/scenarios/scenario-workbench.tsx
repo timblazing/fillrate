@@ -567,7 +567,7 @@ export function ScenarioWorkbench() {
                     Discard
                   </Button>
                 )}
-                <Button variant={dirty ? "outline" : "default"} size="sm" disabled={blocked || !!needs} onClick={() => action(() => reviewAndRun())}>
+                <Button variant={dirty || sweeping ? "outline" : "default"} size="sm" disabled={blocked || !!needs} onClick={() => action(() => reviewAndRun())}>
                   <Play aria-hidden /> Run
                 </Button>
                 {dirty && (
