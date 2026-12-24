@@ -101,7 +101,7 @@ export function GeocodePanel({ capabilities, review, job, dirty, busy, status, o
   return (
     <Tile title="Look up addresses" bodyClassName="gap-3 p-4 text-sm">
       <p className="text-muted-foreground">
-        {capabilities.census ? "Sends addresses to the free US Census geocoder" : "Census lookup is off, so addresses are placed by ZIP code"} and saves the result as a new version.
+        {capabilities.census ? "Sends addresses to the free US Census geocoder" : "Places addresses by ZIP code, because Census lookup is off,"} and saves the result as a new version.
       </p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         {capabilities.zcta && (
