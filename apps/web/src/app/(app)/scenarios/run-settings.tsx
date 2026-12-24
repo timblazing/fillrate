@@ -1,125 +1,132 @@
-import type { Dispatch, SetStateAction } from "react"
-import { ChevronDownIcon } from "lucide-react"
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible"
+import type { ReactNode } from "react"
+import { Tile } from "@/components/app/blocks"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsiblePanel } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
-import { numberSettings, type ScenarioRunSettings } from "@/lib/run-defaults"
-import { METERS_PER_MILE } from "@/lib/shipment-sheet"
-import { Field, Pick } from "./workbench-ui"
+import { changedHiddenSettings, clusterSettings, costSettings, mainSettings, penaltySettings, type ScenarioRunSettings, solverSettings } from "@/lib/run-defaults"
+import { plural } from "@/lib/units"
+import { Field, Fold, Pick } from "./workbench-ui"
 
 const shown = (value: unknown, scale = 1) => (value == null ? "" : String(scale === 1 ? value : Math.round(((value as number) / scale) * 100) / 100))
 
 const preflightItems = [
-  { value: "block" as const, label: "Block run" },
+  { value: "block" as const, label: "Stop the run" },
   { value: "warn" as const, label: "Warn only" },
 ]
 const strategyItems = [
-  { value: "kmeans" as const, label: "k-means (default)" },
-  { value: "h3" as const, label: "H3 cells (deterministic baseline)" },
-  { value: "none" as const, label: "No clustering (baseline; needs every stop in one solve)" },
+  { value: "kmeans" as const, label: "By distance, k-means (default)" },
+  { value: "h3" as const, label: "Fixed map cells, H3" },
+  { value: "none" as const, label: "No clusters (small scenarios only)" },
 ]
 const objectiveItems = [
   { value: "trucks_then_distance" as const, label: "Fewest trucks, then miles" },
-  { value: "weighted_distance" as const, label: "Fewest miles with truck penalty" },
+  { value: "weighted_distance" as const, label: "Fewest miles" },
   { value: "cost" as const, label: "Lowest cost" },
 ]
 const allocationItems = [
-  { value: "order_date_then_value" as const, label: "Order date, then value (default)" },
+  { value: "order_date_then_value" as const, label: "Oldest order, then value (default)" },
   { value: "first_come" as const, label: "First come" },
   { value: "priority" as const, label: "Priority, then order date" },
-  { value: "proportional" as const, label: "Fair share (heuristic)" },
+  { value: "proportional" as const, label: "Fair share" },
 ]
 const fulfillmentItems = [
-  { value: "piece" as const, label: "Partial lines allowed (default)" },
+  { value: "piece" as const, label: "Allowed (default)" },
   { value: "whole_order" as const, label: "Whole orders only" },
 ]
-const preflightChecks = ["missing_coordinates", "far_from_depot", "oversize_stop", "approximate_coordinates"] as const
+const preflightChecks = [
+  ["missing_coordinates", "Stops not on the map"],
+  ["far_from_depot", "Stops too far to reach"],
+  ["oversize_stop", "Stops bigger than one trailer"],
+  ["approximate_coordinates", "Stops placed by ZIP code"],
+] as const
 
+/** The settings a planner changes, with the rest folded under "More settings". */
 export function RunSettingsPanel({
   settings,
-  setSettings,
-  updateSetting,
+  onChange,
+  moreOpen,
+  onMoreOpen,
 }: {
   settings: ScenarioRunSettings
-  setSettings: Dispatch<SetStateAction<ScenarioRunSettings>>
-  updateSetting: (name: keyof ScenarioRunSettings, value: number | null) => void
+  onChange: (patch: Partial<ScenarioRunSettings>) => void
+  moreOpen: boolean
+  onMoreOpen: (open: boolean) => void
 }) {
+  const numbers = (list: typeof mainSettings) =>
+    list.map(({ name, label, scale = 1 }) => (
+      <Field key={name} label={label}>
+        <Input
+          type="number"
+          min="0"
+          step={scale !== 1 || name.includes("circuity") || name === "solver_time_limit_s" ? "any" : "1"}
+          value={shown(settings[name], scale)}
+          onChange={e => onChange({ [name]: e.target.value === "" ? null : scale === 1 ? Number(e.target.value) : Math.round(Number(e.target.value) * scale) })}
+        />
+      </Field>
+    ))
+  const changed = changedHiddenSettings(settings)
+  const excluded = settings.excluded_line_ids.length
   return (
-    <Collapsible defaultOpen>
-      <CollapsibleTrigger className="group flex cursor-pointer items-center gap-1.5 rounded-md font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        Run settings
-        <ChevronDownIcon className="size-4 transition-transform group-data-[panel-open]:rotate-180" aria-hidden />
-      </CollapsibleTrigger>
-      <CollapsiblePanel>
-        <div className="space-y-4 p-1 pt-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {numberSettings.map(([name, label, scale = 1]) => (
-              <Field key={name} label={label}>
-                <Input
-                  type="number"
-                  min="0"
-                  step={scale !== 1 || name.includes("circuity") || name === "solver_time_limit_s" ? "any" : "1"}
-                  value={shown(settings[name], scale)}
-                  onChange={e =>
-                    updateSetting(name, e.target.value === "" ? null : scale === 1 ? Number(e.target.value) : Math.round(Number(e.target.value) * scale))
-                  }
+    <Tile title="Run settings" bodyClassName="gap-5 p-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {numbers(mainSettings)}
+        <Pick label="Aim for" value={settings.objective} items={objectiveItems} onChange={objective => onChange({ objective })} />
+        {settings.objective === "cost" && numbers(costSettings)}
+        {settings.objective === "weighted_distance" && numbers(penaltySettings)}
+      </div>
+      <Collapsible open={moreOpen} onOpenChange={onMoreOpen}>
+        <Fold>
+          More settings
+          {changed > 0 && (
+            <Badge variant="outline" size="sm">
+              {changed} changed
+            </Badge>
+          )}
+        </Fold>
+        <CollapsiblePanel className="-mx-1">
+          <div className="flex flex-col gap-6 px-1 pt-4 pb-1">
+            <Group title="Grouping stops">
+              <Pick label="Method" value={settings.cluster_strategy} items={strategyItems} onChange={cluster_strategy => onChange({ cluster_strategy })} />
+              {numbers(clusterSettings)}
+            </Group>
+            <Group title="Building shipments">{numbers(solverSettings)}</Group>
+            <Group title="Sharing out stock">
+              <Pick label="Who gets it first" value={settings.allocation_strategy} items={allocationItems} onChange={allocation_strategy => onChange({ allocation_strategy })} />
+              <Pick label="Partly filled orders" value={settings.fulfillment_policy} items={fulfillmentItems} onChange={fulfillment_policy => onChange({ fulfillment_policy })} />
+            </Group>
+            <Group title="Checks before a run">
+              {preflightChecks.map(([check, label]) => (
+                <Pick
+                  key={check}
+                  label={label}
+                  value={settings.preflight[check]}
+                  items={preflightItems}
+                  onChange={value => onChange({ preflight: { ...settings.preflight, [check]: value } })}
                 />
-              </Field>
-            ))}
-          </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Pick
-              label="Clustering method"
-              value={settings.cluster_strategy}
-              items={strategyItems}
-              onChange={value => setSettings(previous => ({ ...previous, cluster_strategy: value }))}
-            />
-            <Pick
-              label="Objective"
-              value={settings.objective}
-              items={objectiveItems}
-              onChange={value => setSettings(previous => ({ ...previous, objective: value }))}
-            />
-            <Pick
-              label="Allocation"
-              value={settings.allocation_strategy}
-              items={allocationItems}
-              onChange={value => setSettings(previous => ({ ...previous, allocation_strategy: value }))}
-            />
-            <Pick
-              label="Order fulfillment"
-              value={settings.fulfillment_policy}
-              items={fulfillmentItems}
-              onChange={value => setSettings(previous => ({ ...previous, fulfillment_policy: value }))}
-            />
-            {settings.objective === "weighted_distance" && (
-              <Field label="Truck penalty (miles)">
-                <Input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={shown(settings.weighted_truck_penalty_m, METERS_PER_MILE)}
-                  onChange={e =>
-                    updateSetting("weighted_truck_penalty_m", e.target.value === "" ? null : Math.round(Number(e.target.value) * METERS_PER_MILE))
-                  }
-                />
-              </Field>
+              ))}
+            </Group>
+            {excluded > 0 && (
+              <p className="flex flex-wrap items-center gap-2 text-sm">
+                {plural(excluded, "order line")} left out of runs.
+                <Button size="xs" variant="outline" onClick={() => onChange({ excluded_line_ids: [] })}>
+                  Include again
+                </Button>
+              </p>
             )}
-            {preflightChecks.map(check => (
-              <Pick
-                key={check}
-                label={check === "approximate_coordinates" ? "ZIP-approximate stops" : check.replaceAll("_", " ")}
-                value={settings.preflight[check]}
-                items={preflightItems}
-                onChange={value => setSettings(previous => ({ ...previous, preflight: { ...previous.preflight, [check]: value } }))}
-              />
-            ))}
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Cost objective requires both rates. Cluster diameter is optional and off by default; maximum leg limits each drive. Run settings are saved with
-            each run.
-          </p>
-        </div>
-      </CollapsiblePanel>
-    </Collapsible>
+        </CollapsiblePanel>
+      </Collapsible>
+    </Tile>
+  )
+}
+
+const grid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="text-muted-foreground mb-3 text-sm">{title}</legend>
+      <div className={grid}>{children}</div>
+    </fieldset>
   )
 }
