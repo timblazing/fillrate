@@ -168,10 +168,12 @@ export function CoordinateReview({ doc, canFind, busy, undoLabel, onPlace, onAxi
   const problems = doc.locations.filter((l) => isCoordinateProblem(l.coordinate_source))
   const [onlyProblems, setOnlyProblems] = useState(problems.length > 0)
   const [showAll, setShowAll] = useState(false)
-  const [page, setPage] = useState(0)
+  const [wantedPage, setPage] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
   const [placing, setPlacing] = useState(false)
   const rows = onlyProblems ? problems : doc.locations
+  // Placing the last stop on a page empties it, so fall back to the page before.
+  const page = Math.min(wantedPage, Math.max(0, Math.ceil(rows.length / 25) - 1))
   const shown = rows.slice(page * 25, (page + 1) * 25)
   const axis = (loc: Location, which: "lat" | "lon", raw: string) => {
     const n = raw.trim() ? Number(raw) : null

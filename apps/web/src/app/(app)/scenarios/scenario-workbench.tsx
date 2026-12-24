@@ -91,6 +91,7 @@ export function ScenarioWorkbench() {
   const [moreSettings, setMoreSettings] = useState(false)
   // The open scenario is in the address, so Back returns to the list. A run's "Open scenario" link adds &run= to bring its settings.
   const wanted = params.get("scenario")
+  const wantedVersion = params.get("version")
   const opening = useRef(false)
   const [linkError, setLinkError] = useState("")
   const [examples, setExamples] = useState<{ id: string; label: string; orders: number }[]>([])
@@ -151,12 +152,13 @@ export function ScenarioWorkbench() {
     return () => window.clearTimeout(timeout)
   }, [])
   useEffect(() => {
-    if (!wanted || dirty || opening.current || saved?.scenarioId === wanted) return
+    if (!wanted || dirty || opening.current) return
+    if (saved?.scenarioId === wanted && (!wantedVersion || saved.id === wantedVersion)) return
     opening.current = true
     const run = params.get("run")
     void action(async () => {
       try {
-        await load(wanted, params.get("version") ?? undefined)
+        await load(wanted, wantedVersion ?? undefined)
       } catch (e) {
         setLinkError(e instanceof Error ? e.message : "Could not open this scenario.")
         return
@@ -169,7 +171,7 @@ export function ScenarioWorkbench() {
       say("Opened with the settings of that run.")
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted])
+  }, [wanted, wantedVersion])
   async function api<T>(path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
     const response = await fetch(path, {
       method: body ? "POST" : "GET",
