@@ -28,10 +28,12 @@ export function ScenarioList({
               onClick={() => onOpen(row)}
               className="focus-visible:ring-ring flex min-w-0 flex-1 cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 rounded-lg px-4 py-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-default"
             >
-              <span className="min-w-0 max-w-full truncate font-medium">
-                {row.name}
-                {row.revision > 1 && <span className="text-subtle-foreground font-normal"> v{row.revision}</span>}
-                {row.branchedFrom && <span className="text-subtle-foreground font-normal"> · branch</span>}
+              <span className="flex min-w-0 max-w-full items-baseline gap-1">
+                <span className="truncate font-medium">{row.name}</span>
+                {/* Outside the truncation: these tell copies of one name apart. */}
+                <span className="text-subtle-foreground shrink-0">
+                  {[row.revision > 1 && `v${row.revision}`, row.branchedFrom && "branch"].filter(Boolean).join(" · ")}
+                </span>
               </span>
               <span className="text-subtle-foreground text-xs">
                 {plural(row.orderCount ?? 0, "order")} · {row.depotLabel ?? "Depot"} · {formatWhen(row.createdAt)}
