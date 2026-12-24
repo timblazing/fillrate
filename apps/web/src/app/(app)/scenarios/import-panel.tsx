@@ -1,13 +1,17 @@
-import { ChevronDownIcon } from "lucide-react"
+import type { ReactNode } from "react"
 import type { CsvImportInput, CsvImportPreview, ImportFormat, InventoryColumn, OrderColumn } from "@fillrate/db/imports"
+import { Tile } from "@/components/app/blocks"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Collapsible, CollapsiblePanel } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { DataReviewPanel } from "./data-review"
-import { Field, Section, download } from "./workbench-ui"
+import { plural } from "@/lib/units"
+import { cn } from "@/lib/utils"
+import { ReviewNotes, ReviewStats } from "./data-review"
+import { Field, Fold, download } from "./workbench-ui"
 
 const orderColumns: OrderColumn[] = [
   "order_id",
@@ -77,11 +81,11 @@ const geojsonTemplate = JSON.stringify(
 )
 const formats: [ImportFormat, string][] = [
   ["csv", "CSV"],
-  ["geojson", "GeoJSON points"],
-  ["json", "Scenario JSON"],
+  ["geojson", "GeoJSON"],
+  ["json", "Fillrate file"],
 ]
 
-/** A file picker and a paste box for one import text. */
+/** A file picker, with the text itself folded under it to paste or check. */
 function TextSource({
   label,
   accept,
@@ -103,6 +107,10 @@ function TextSource({
         aria-label={`${label} file`}
         type="file"
         accept={accept}
+        // Choosing the same file again after fixing it must read it again.
+        onClick={e => {
+          e.currentTarget.value = ""
+        }}
         onChange={async e => {
           const file = e.target.files?.[0]
           if (!file) return
@@ -113,34 +121,39 @@ function TextSource({
           onRead(await file.text())
         }}
       />
-      <Textarea
-        aria-label={`${label} content`}
-        className="[&_textarea]:field-sizing-fixed [&_textarea]:min-h-32 [&_textarea]:font-mono [&_textarea]:text-xs"
-        placeholder={`Paste ${label} here`}
-        value={value}
-        onChange={e => onRead(e.target.value)}
-      />
+      <Collapsible>
+        <Fold>Paste or view the text</Fold>
+        <CollapsiblePanel className="-mx-1">
+          <div className="p-1 pt-3">
+            <Textarea
+              aria-label={`${label} content`}
+              className="[&_textarea]:field-sizing-fixed [&_textarea]:min-h-32 [&_textarea]:font-mono [&_textarea]:text-xs"
+              placeholder={`Paste ${label} here`}
+              value={value}
+              onChange={e => onRead(e.target.value)}
+            />
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
     </>
   )
 }
 
-function formatHelp(format: ImportFormat) {
-  if (format === "json") return "A scenario JSON file, as written by Export JSON. Its name, depot, orders, stock and coordinate provenance are used as they are."
-  if (format === "geojson") {
-    return "A GeoJSON FeatureCollection of points. Each feature's properties use the order-line CSV column names; the Point geometry ([longitude, latitude]) gives the coordinates, or use a null geometry and an address property. Stock is a CSV."
-  }
-  return "Order lines and stock as CSV. Dollars and feet accept up to two decimals; quantities are whole pieces."
+const formatHelp: Record<ImportFormat, string> = {
+  csv: "One row per order line, and one per product in stock. Addresses without coordinates can be looked up after saving.",
+  geojson: "One point per order line, with the CSV column names as its properties. Leave the geometry empty to use an address. Stock is a CSV.",
+  json: "A file saved with Export JSON. It opens exactly as it was.",
 }
 
-/** The "Import" section: choose a format, supply data, preview, then save as a new scenario. */
+/** Choose a format, supply the data, check it, then save it as a new scenario. */
 export function ImportPanel({
   input,
   depotRaw,
   preview,
   busy,
-  dirty,
   depotValid,
   importReady,
+  status,
   onChange,
   onDepotRaw,
   onPreview,
@@ -151,9 +164,9 @@ export function ImportPanel({
   depotRaw: { lat: string; lon: string }
   preview: CsvImportPreview | null
   busy: boolean
-  dirty: boolean
   depotValid: boolean
   importReady: boolean
+  status: ReactNode
   onChange: (patch: Partial<CsvImportInput>) => void
   onDepotRaw: (patch: Partial<{ lat: string; lon: string }>) => void
   onPreview: () => void
@@ -162,9 +175,8 @@ export function ImportPanel({
 }) {
   const format = input.format ?? "csv"
   return (
-    <Section
-      title="Import"
-      action={
+    <>
+    <Tile title="Import orders and stock" actions={
         <ToggleGroup
           aria-label="Import format"
           variant="outline"
@@ -181,20 +193,16 @@ export function ImportPanel({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-      }
-    >
-      <p className="text-sm text-muted-foreground">
-        {formatHelp(format)} Preview is non-destructive. Addresses without coordinates are kept and can be resolved after saving (Census, then the ZIP
-        fallback). A ZIP code and a Census ZCTA are different: the ZCTA only approximates the ZIP&apos;s area.
-      </p>
+      } bodyClassName="gap-6 p-4">
+      <p className="text-muted-foreground max-w-3xl text-sm text-pretty">{formatHelp[format]}</p>
       {format !== "json" && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Scenario name">
             <Input value={input.name} onChange={e => onChange({ name: e.target.value })} />
           </Field>
-          <Field label="Depot label">
+          <Field label="Depot name">
             <Input
-              placeholder="e.g. Memphis DC"
+              placeholder="Memphis DC"
               value={input.depot.label}
               onChange={e => onChange({ depot: { ...input.depot, label: e.target.value } })}
             />
@@ -203,7 +211,7 @@ export function ImportPanel({
             <Input
               type="number"
               step="any"
-              placeholder="e.g. 35.1495"
+              placeholder="35.1495"
               value={depotRaw.lat}
               onChange={e => {
                 onDepotRaw({ lat: e.target.value })
@@ -215,7 +223,7 @@ export function ImportPanel({
             <Input
               type="number"
               step="any"
-              placeholder="e.g. -90.049"
+              placeholder="-90.049"
               value={depotRaw.lon}
               onChange={e => {
                 onDepotRaw({ lon: e.target.value })
@@ -241,10 +249,11 @@ export function ImportPanel({
             const field = geo ? "ordersGeojson" : kind === "orders" ? "ordersCsv" : "inventoryCsv"
             return (
               <div className="min-w-0 space-y-3" key={kind}>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-medium">{kind === "orders" ? (geo ? "Order lines (GeoJSON)" : "Order lines") : "Inventory"}</h3>
+                <div className="flex h-8 items-center justify-between">
+                  <h3 className="text-sm font-medium">{kind === "orders" ? "Orders" : "Stock"}</h3>
                   <Button
                     variant="ghost"
+                    size="sm"
                     onClick={() =>
                       geo ? download("orders-template.geojson", geojsonTemplate, "application/geo+json") : download(`${kind}-template.csv`, templates[kind])
                     }
@@ -262,12 +271,9 @@ export function ImportPanel({
                 />
                 {!geo && (
                   <Collapsible>
-                    <CollapsibleTrigger className="group flex cursor-pointer items-center gap-1.5 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                      Column mapping
-                      <ChevronDownIcon className="size-4 transition-transform group-data-[panel-open]:rotate-180" aria-hidden />
-                    </CollapsibleTrigger>
-                    <CollapsiblePanel>
-                      <div className="grid p-1 pt-3 gap-2 sm:grid-cols-2">
+                    <Fold>My columns have other names</Fold>
+                    <CollapsiblePanel className="-mx-1">
+                      <div className="grid gap-3 p-1 pt-3 sm:grid-cols-2">
                         {(kind === "orders" ? orderColumns : inventoryColumns).map(column => (
                           <Field key={column} label={column.replaceAll("_", " ")}>
                             <Input
@@ -292,67 +298,78 @@ export function ImportPanel({
           })}
         </div>
       )}
-      {format !== "json" && !depotValid && (
-        <p className="text-muted-foreground text-sm">
-          Enter the depot label and its latitude and longitude (decimal degrees) to preview. There is no default depot.
-        </p>
-      )}
-      <Button disabled={busy || !importReady} onClick={onPreview}>
-        Preview import
-      </Button>
-      {preview && <PreviewResult preview={preview} busy={busy} dirty={dirty} onSave={onSave} />}
-    </Section>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" variant={preview?.valid ? "outline" : "default"} disabled={busy || !importReady} onClick={onPreview}>
+          Check the data
+        </Button>
+        {!importReady && (
+          <span className="text-muted-foreground text-sm">
+            {format === "json" ? "Choose a file first." : depotValid ? "Add the orders and the stock first." : "Enter the depot name, latitude and longitude first."}
+          </span>
+        )}
+      </div>
+      {status}
+    </Tile>
+    {preview && <PreviewResult preview={preview} busy={busy} onSave={onSave} />}
+    </>
   )
 }
 
-function PreviewResult({ preview, busy, dirty, onSave }: { preview: CsvImportPreview; busy: boolean; dirty: boolean; onSave: () => void }) {
+function PreviewResult({ preview, busy, onSave }: { preview: CsvImportPreview; busy: boolean; onSave: () => void }) {
   const issues = [...preview.errors.map(item => ({ item, error: true })), ...preview.warnings.map(item => ({ item, error: false }))]
+  const samples = Object.entries(preview.samples).filter(([, rows]) => rows.length > 0)
   return (
-    <div className="space-y-3">
-      <p className="font-medium">
-        {preview.valid
-          ? `${preview.document?.name}: ${preview.document?.orders.length} orders ready to save`
-          : `${preview.errors.length} import ${preview.errors.length === 1 ? "error" : "errors"}: fix these and preview again`}
-        {preview.warnings.length > 0 ? ` · ${preview.warnings.length} ${preview.warnings.length === 1 ? "notice" : "notices"}` : ""}
-      </p>
-      {issues.slice(0, 50).map(({ item, error }, i) => (
-        <p className={`rounded-lg border px-3 py-2 text-sm ${error ? "border-destructive/40 text-destructive-foreground" : "text-muted-foreground"}`} key={i}>
-          <span className="font-medium">{error ? "Error" : "Notice"} · </span>
-          {item.file === "scenario" ? "Scenario" : `${item.file} ${preview.format === "geojson" && item.file === "orders" ? "feature" : "row"} ${item.row}`}
-          {item.column ? `, ${item.column}` : ""}: {item.message}
-        </p>
-      ))}
-      {issues.length > 50 && <p className="text-muted-foreground text-sm">Showing the first 50 of {issues.length}.</p>}
-      {preview.review && <DataReviewPanel review={preview.review} />}
-      {Object.entries(preview.samples).map(
-        ([kind, rows]) =>
-          rows.length > 0 && (
-            <div key={kind} className="overflow-x-auto">
-              <h3 className="text-sm font-medium">{kind} sample</h3>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {Object.keys(rows[0] ?? {}).map(h => (
-                      <TableHead key={h}>{h}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row, i) => (
-                    <TableRow key={i}>
-                      {Object.entries(row).map(([h, value]) => (
-                        <TableCell key={h}>{value}</TableCell>
-                      ))}
-                    </TableRow>
+    <>
+      <Tile
+        title={preview.valid ? `${preview.document?.name} is ready to save` : `${plural(preview.errors.length, "problem")} to fix, then check again`}
+        actions={
+          preview.valid && (
+            <Button size="sm" disabled={busy} onClick={onSave}>
+              Save scenario
+            </Button>
+          )
+        }
+        bodyClassName={cn(!issues.length && "hidden")}
+      >
+        <ul className="divide-y-[0.5px]">
+          {issues.slice(0, 50).map(({ item, error }, i) => (
+            <li className="flex items-baseline gap-3 px-4 py-2.5 text-sm" key={i}>
+              <Badge variant={error ? "error" : "info"} size="sm">
+                {error ? "Fix" : "Note"}
+              </Badge>
+              <span className="min-w-0 break-words">
+                {item.file === "scenario" ? "Scenario" : `${item.file} ${preview.format === "geojson" && item.file === "orders" ? "feature" : "row"} ${item.row}`}
+                {item.column ? `, ${item.column}` : ""}: {item.message}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {issues.length > 50 && <p className="text-muted-foreground border-t-[0.5px] px-4 py-2.5 text-sm">Showing the first 50 of {issues.length}.</p>}
+      </Tile>
+      {preview.review && <ReviewStats review={preview.review} />}
+      {preview.review && <ReviewNotes review={preview.review} />}
+      {samples.map(([kind, rows]) => (
+        <Tile key={kind} title={`First rows of ${kind === "inventory" ? "stock" : kind}`}>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {Object.keys(rows[0] ?? {}).map(h => (
+                  <TableHead key={h}>{h}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row, i) => (
+                <TableRow key={i}>
+                  {Object.entries(row).map(([h, value]) => (
+                    <TableCell key={h}>{value}</TableCell>
                   ))}
-                </TableBody>
-              </Table>
-            </div>
-          ),
-      )}
-      <Button disabled={busy || !preview.valid || dirty} onClick={onSave}>
-        Save import
-      </Button>
-    </div>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Tile>
+      ))}
+    </>
   )
 }

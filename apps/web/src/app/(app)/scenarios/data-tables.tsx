@@ -1,10 +1,13 @@
 import { useMemo } from "react"
 import type { ScenarioDocument } from "@fillrate/contracts"
-import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { EditCell } from "./workbench-ui"
+import { EditCell, Pager } from "./workbench-ui"
 
 const PAGE_SIZE = 25
+// On a phone each row becomes a small form: two columns of labelled inputs under the order and product.
+const rowClass = "max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-2.5 max-sm:px-4 max-sm:py-3"
+const cellClass = "max-sm:p-0! max-sm:before:text-subtle-foreground max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:content-[attr(data-label)]"
+const headCellClass = "max-sm:p-0! font-medium"
 
 /** Parse a nonnegative amount with at most two decimals into integer hundredths. */
 function decimal(raw: string) {
@@ -31,24 +34,24 @@ export function DataTables({
 }) {
   const lines = useMemo(() => doc.orders.flatMap((order, oi) => order.lines.map((line, li) => ({ order, line, oi, li }))), [doc])
   const count = tab === "orders" ? lines.length : tab === "inventory" ? doc.inventory.length : doc.locations.length
-  const headers = tab === "orders" ? ["Order", "Date", "Product", "Pieces", "Value / piece ($)", "Feet / piece"] : ["Product", "Available pieces"]
+  const headers = tab === "orders" ? ["Order", "Product", "Date", "Pieces", "Value per piece ($)", "Feet per piece"] : ["Product", "Pieces in stock"]
   return (
     <>
-      <div className="overflow-hidden rounded-lg border">
-        <Table>
-          <TableHeader>
+      <Table className="max-sm:block">
+          <TableHeader className="max-sm:hidden">
             <TableRow>
               {headers.map(h => (
                 <TableHead key={h}>{h}</TableHead>
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="max-sm:block">
             {tab === "orders" &&
               lines.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(({ order, line, oi, li }) => (
-                <TableRow key={line.id}>
-                  <TableCell>{order.id}</TableCell>
-                  <TableCell>
+                <TableRow key={line.id} className={rowClass}>
+                  <TableCell className={headCellClass}>{order.id}</TableCell>
+                  <TableCell className="max-sm:p-0! max-sm:text-right">{line.product_id}</TableCell>
+                  <TableCell className={cellClass} data-label={headers[2]}>
                     <EditCell
                       label={`Date ${order.id}`}
                       value={order.order_date}
@@ -59,8 +62,7 @@ export function DataTables({
                       }
                     />
                   </TableCell>
-                  <TableCell>{line.product_id}</TableCell>
-                  <TableCell>
+                  <TableCell className={cellClass} data-label={headers[3]}>
                     <EditCell
                       label={`Pieces ${line.id}`}
                       value={line.ordered_pieces}
@@ -72,7 +74,7 @@ export function DataTables({
                       }
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className={cellClass} data-label={headers[4]}>
                     <EditCell
                       label={`Value ${line.id}`}
                       value={(line.net_value_per_piece_cents / 100).toFixed(2)}
@@ -83,7 +85,7 @@ export function DataTables({
                       }
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className={cellClass} data-label={headers[5]}>
                     <EditCell
                       label={`Feet ${line.id}`}
                       value={((line.linear_feet_per_piece ?? doc.products.find(p => p.id === line.product_id)!.linear_feet_per_piece) / 100).toFixed(2)}
@@ -98,9 +100,9 @@ export function DataTables({
               ))}
             {tab === "inventory" &&
               doc.inventory.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((item, index) => (
-                <TableRow key={item.product_id}>
-                  <TableCell>{item.product_id}</TableCell>
-                  <TableCell>
+                <TableRow key={item.product_id} className="max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:px-4 max-sm:py-3">
+                  <TableCell className={headCellClass}>{item.product_id}</TableCell>
+                  <TableCell className="max-sm:w-32 max-sm:p-0!">
                     <EditCell
                       label={`Available ${item.product_id}`}
                       value={item.available_pieces}
@@ -115,19 +117,8 @@ export function DataTables({
                 </TableRow>
               ))}
           </TableBody>
-        </Table>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" size="sm" disabled={!page} onClick={() => setPage(page - 1)}>
-          Previous
-        </Button>
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {count ? page * PAGE_SIZE + 1 : 0}–{Math.min((page + 1) * PAGE_SIZE, count)} of {count}
-        </span>
-        <Button variant="outline" size="sm" disabled={(page + 1) * PAGE_SIZE >= count} onClick={() => setPage(page + 1)}>
-          Next
-        </Button>
-      </div>
+      </Table>
+      <Pager page={page} size={PAGE_SIZE} count={count} setPage={setPage} />
     </>
   )
 }

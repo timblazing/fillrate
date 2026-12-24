@@ -1,27 +1,31 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import type { RunSettings, ScenarioDocument } from "@fillrate/contracts"
 import type { GeocodeCapabilities, GeocodeJob, GeocodeOptions } from "@fillrate/db/geocode"
 import type { CsvImportInput, CsvImportPreview } from "@fillrate/db/imports"
 import { reviewScenario } from "@fillrate/db/review"
 import { isActive } from "@fillrate/db/status"
-import { ChevronDownIcon } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { ArrowLeft, Ellipsis, Pencil, Play, Save } from "lucide-react"
+import { Tile } from "@/components/app/blocks"
+import { PageHeader, PageTitle } from "@/components/app/page"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { runDefaults as defaults, type ScenarioRunSettings } from "@/lib/run-defaults"
+import { hiddenSetting, runDefaults as defaults, type ScenarioRunSettings } from "@/lib/run-defaults"
 import { SweepBuilder } from "../experiments/sweep-builder"
 import { USE_K_KEY } from "../explore/explorer-view"
-import { DeleteScenario } from "./delete-scenario"
 import { DataTables } from "./data-tables"
-import { CoordinateReview, DataReviewPanel, GeocodePanel } from "./data-review"
+import { CoordinateReview, GeocodePanel, ReviewNotes, ReviewStats } from "./data-review"
 import { ImportPanel } from "./import-panel"
+import { type PreflightFinding, PreflightFindings } from "./preflight-findings"
 import { RunSettingsPanel } from "./run-settings"
-import { EditCell, Field, Section, download } from "./workbench-ui"
+import { ScenarioList } from "./scenario-list"
+import { EditCell, Field, download } from "./workbench-ui"
 
 type Location = ScenarioDocument["locations"][number]
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6
@@ -46,26 +50,23 @@ export type Listed = {
   depotLabel: string | null
   orderCount: number
 }
-type PreflightFinding = {
-  check: "missing_coordinates" | "far_from_depot" | "oversize_stop" | "far_via_stop" | "approximate_coordinates"
-  action: "block" | "warn"
-  location_ids: string[]
-  line_ids: string[]
-  message: string
-}
+/** Where a message shows: next to the control that caused it. */
+type Place = "top" | "import" | "addresses" | "data"
 
 export function ScenarioWorkbench() {
   const router = useRouter()
+  const params = useSearchParams()
   const [browserId, setBrowserId] = useState("")
   const [timezone, setTimezone] = useState("America/Chicago")
   const [planningDate, setPlanningDate] = useState("")
-  const [list, setList] = useState<Listed[]>([])
+  const [list, setList] = useState<Listed[] | null>(null)
   const [saved, setSaved] = useState<Saved | null>(null)
   const [doc, setDoc] = useState<ScenarioDocument | null>(null)
   const [dirty, setDirty] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState("")
+  const [message, setMessage] = useState<{ at: Place; text: string }>({ at: "top", text: "" })
+  const say = (text: string, at: Place = "top") => setMessage({ at, text })
   const [input, setInput] = useState<CsvImportInput>({
     name: "New scenario",
     depot: { id: "depot", label: "", lat: Number.NaN, lon: Number.NaN },
@@ -83,11 +84,13 @@ export function ScenarioWorkbench() {
   const [capabilities, setCapabilities] = useState<GeocodeCapabilities | null>(null)
   const [geocodeJob, setGeocodeJob] = useState<GeocodeJob | null>(null)
   const [undo, setUndo] = useState<{ label: string; doc: ScenarioDocument }[]>([])
-  // With a scenario open the import form is folded away; loading a scenario closes it again.
   const [importOpen, setImportOpen] = useState(false)
-  // "Open scenario" from a failed, cancelled or interrupted run: ?scenario=&version=&run= opens that version with the run's settings.
-  const [opening, setOpening] = useState<{ scenario: string; version: string; run: string | null } | null>(null)
-  const opened = useRef(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [addressesOpen, setAddressesOpen] = useState(false)
+  const [moreSettings, setMoreSettings] = useState(false)
+  // The open scenario is in the address, so Back returns to the list. A run's "Open scenario" link adds &run= to bring its settings.
+  const wanted = params.get("scenario")
+  const opening = useRef(false)
   const [linkError, setLinkError] = useState("")
   const [examples, setExamples] = useState<{ id: string; label: string; orders: number }[]>([])
   useEffect(() => {
@@ -118,10 +121,10 @@ export function ScenarioWorkbench() {
         setGeocodeJob(next)
         if (next.status === "succeeded" && next.resultScenarioId && next.resultVersionId) {
           await load(next.resultScenarioId, next.resultVersionId, true)
-          setMessage(next.branched ? "Addresses resolved and saved as a branch (the scenario changed meanwhile)." : "Addresses resolved and saved as a new version.")
+          say(next.branched ? "Saved as a branch, because the scenario changed meanwhile." : "Saved as a new version.", "addresses")
         }
       } catch (e) {
-        setMessage(e instanceof Error ? e.message : "Could not read the geocoding job.")
+        say(e instanceof Error ? e.message : "Could not read the geocoding job.", "addresses")
       }
     }, 1500)
     return () => window.clearTimeout(timer)
@@ -138,12 +141,8 @@ export function ScenarioWorkbench() {
         localStorage.removeItem(USE_K_KEY)
         const { k, seed } = JSON.parse(picked) as { k: number; seed: number }
         setSettings(previous => ({ ...previous, cluster_strategy: "kmeans", k, kmeans_seed: seed }))
-        setMessage(`Run settings: k = ${k}, k-means seed ${seed} from the k explorer. Load the scenario and run.`)
+        say(`Set to ${k} clusters (seed ${seed}) from the k explorer. Open the scenario and run it.`)
       }
-      const query = new URLSearchParams(window.location.search)
-      const scenario = query.get("scenario"),
-        version = query.get("version")
-      if (scenario && version) setOpening({ scenario, version, run: query.get("run") })
       setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone)
       const now = new Date()
       setPlanningDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`)
@@ -151,23 +150,25 @@ export function ScenarioWorkbench() {
     return () => window.clearTimeout(timeout)
   }, [])
   useEffect(() => {
-    if (!opening || opened.current) return
-    opened.current = true
-    const { scenario, version, run } = opening
+    if (!wanted || dirty || opening.current || saved?.scenarioId === wanted) return
+    opening.current = true
+    const run = params.get("run")
     void action(async () => {
       try {
-        await load(scenario, version)
+        await load(wanted, params.get("version") ?? undefined)
       } catch (e) {
         setLinkError(e instanceof Error ? e.message : "Could not open this scenario.")
         return
+      } finally {
+        opening.current = false
       }
       if (!run) return
       const detail = await api<{ settings: RunSettings }>(`/api/v1/runs/${run}`)
       setSettings({ ...defaults, ...(detail.settings as Partial<ScenarioRunSettings>) })
-      setMessage(`Opened the version and settings of run ${run.slice(0, 8)}. Fix the flagged data or settings, save, then run again.`)
+      say("Opened with the settings of that run.")
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opening])
+  }, [wanted])
   async function api<T>(path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
     const response = await fetch(path, {
       method: body ? "POST" : "GET",
@@ -183,13 +184,15 @@ export function ScenarioWorkbench() {
     return data
   }
   const saveRequest = (path: string, body: unknown) => api<{ scenarioId: string; versionId: string }>(path, body)
-  async function action(fn: () => Promise<void>) {
+  async function action(fn: () => Promise<void>, at: Place = "top") {
     setBusy(true)
-    setMessage("")
+    say("", at)
     try {
       await fn()
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Request failed.")
+      const text = e instanceof Error ? e.message : "Request failed."
+      if (hiddenSetting(text)) setMoreSettings(true)
+      say(text, at)
     } finally {
       setBusy(false)
     }
@@ -215,12 +218,25 @@ export function ScenarioWorkbench() {
     })
     await load(ids.scenarioId, ids.versionId)
     setSettings({ ...defaults, ...exampleSettings })
-    setMessage("Example saved as a new scenario. Edit it or run it.")
+    say("Example saved as a new scenario.")
   }
   async function load(id: string, version?: string, keepJob = false) {
     void listScenarios()
     const row = await api<Saved>(`/api/v1/scenarios/${id}${version ? `?version=${version}` : ""}`)
     setLinkError("")
+    if (window.location.pathname === "/scenarios") {
+      const url = `/scenarios?scenario=${id}&version=${row.id}`
+      const current = new URLSearchParams(window.location.search)
+      if (current.get("scenario") !== id) window.history.pushState(null, "", url)
+      else if (current.get("version") !== row.id) window.history.replaceState(null, "", url)
+    }
+    if (saved?.scenarioId !== id) {
+      setSweeping(false)
+      setDetailsOpen(false)
+      setAddressesOpen(false)
+      setTab("orders")
+      setSettings(previous => ({ ...previous, excluded_line_ids: [] })) // they name lines of the last scenario
+    }
     setSaved(row)
     setDoc(row.document)
     setDirty(false)
@@ -238,13 +254,14 @@ export function ScenarioWorkbench() {
     if (saved && [row.id, ...row.branches.map(b => b.id)].includes(saved.scenarioId)) {
       setSaved(null)
       setDoc(null)
+      setDirty(false)
       setConflict(false)
       setFindings([])
       setUndo([])
       setSweeping(false)
       setGeocodeJob(null)
     }
-    setMessage(`Deleted ${row.name}.`)
+    say(`Deleted ${row.name}.`)
   }
   const metadata = { timezone, planningDate, browserId }
   const format = input.format ?? "csv"
@@ -264,7 +281,7 @@ export function ScenarioWorkbench() {
     setInput(previous => ({ ...previous, ...patch }))
     setPreview(null)
   }
-  function changeDocument(fn: (draft: ScenarioDocument) => void) {
+  function changeDocument(fn: (draft: ScenarioDocument) => void, at: Place = "data") {
     if (!doc) return
     const draft = structuredClone(doc)
     try {
@@ -272,8 +289,9 @@ export function ScenarioWorkbench() {
       setDoc(draft)
       setDirty(true)
       setFindings([])
+      say("", at)
     } catch (e) {
-      setMessage((e as Error).message)
+      say((e as Error).message, at)
     }
   }
   /** Coordinate edits keep an undo stack of whole documents (at most 50 steps). */
@@ -295,7 +313,7 @@ export function ScenarioWorkbench() {
     setUndo(undo.slice(0, -1))
     setDirty(true)
     setFindings([])
-    setMessage(`Undid: ${last.label}.`)
+    say(`Undid: ${last.label}.`, "data")
   }
   async function findAddress(id: string, address: string) {
     const found = await api<Pick<Location, "lat" | "lon" | "coordinate_source" | "geocode"> & { status?: string }>("/api/v1/geocode/address", {
@@ -303,11 +321,11 @@ export function ScenarioWorkbench() {
       fallback: capabilities?.zcta ? "zcta" : "off",
     })
     if (found.lat === null || found.lon === null) {
-      setMessage(`No match for ${address}${found.status ? ` (${found.status.replace("_", " ")})` : ""}. Place it on the map instead.`)
+      say(`No match for ${address}${found.status ? ` (${found.status.replace("_", " ")})` : ""}. Place it on the map instead.`, "data")
       return
     }
     editLocation(id, "found", loc => correct(loc, found))
-    setMessage(found.coordinate_source === "zcta" ? "Placed at the ZIP code's ZCTA internal point (approximate)." : "Placed at the Census match.")
+    say(found.coordinate_source === "zcta" ? "Placed near the middle of its ZIP code." : "Placed at the matching address.", "data")
   }
   async function startGeocode(options: GeocodeOptions) {
     if (!saved) return
@@ -326,11 +344,12 @@ export function ScenarioWorkbench() {
       branch,
     })
     await load(ids.scenarioId, ids.versionId)
-    setMessage(branch ? "Branch saved." : "Version saved.")
+    say(branch ? "Branch saved." : "Version saved.")
   }
-  const updateSetting = (name: keyof ScenarioRunSettings, value: number | null) => {
-    setSettings(previous => ({ ...previous, [name]: value }))
+  const patchSettings = (patch: Partial<ScenarioRunSettings>) => {
+    setSettings(previous => ({ ...previous, ...patch }))
     setFindings([])
+    say("")
   }
   async function preflight(candidate = settings) {
     if (!saved) return []
@@ -351,145 +370,267 @@ export function ScenarioWorkbench() {
   async function reviewAndRun(candidate = settings) {
     const checked = await preflight(candidate)
     if (checked.some(finding => finding.action === "block")) {
-      setMessage("Resolve the blocking checks, exclude their lines, or change their policy to warn before running.")
+      say("Not started. Fix the problems below, leave their lines out, or set them to warn only.")
       return
     }
     await submit(candidate)
   }
 
-  const importPanel = (
-    <ImportPanel
-      input={input}
-      depotRaw={depotRaw}
-      preview={preview}
-      busy={busy}
-      dirty={dirty}
-      depotValid={depotValid}
-      importReady={importReady}
-      onChange={changeInput}
-      onDepotRaw={patch => setDepotRaw(previous => ({ ...previous, ...patch }))}
-      onPreview={() => action(async () => setPreview(await api<CsvImportPreview>("/api/v1/imports/preview", input)))}
-      onSave={() =>
-        action(async () => {
-          const ids = await saveRequest("/api/v1/imports/commit", { ...input, author, metadata })
-          await load(ids.scenarioId, ids.versionId)
-          setMessage("Import saved as version 1.")
-        })
-      }
-      onError={setMessage}
-    />
+  const needs =
+    settings.objective === "cost" && (settings.cost_per_truck_cents === null || settings.cost_per_mile_cents === null)
+      ? "Enter both costs in Run settings to run."
+      : settings.objective === "weighted_distance" && settings.weighted_truck_penalty_m === null
+        ? "Enter the miles each truck counts as in Run settings to run."
+        : ""
+  const blocked = busy || dirty || conflict
+  const canFind = !!capabilities?.census || !!capabilities?.zcta
+  function showData(next: "orders" | "locations") {
+    setTab(next)
+    setPage(0)
+    document.getElementById("scenario-data")?.scrollIntoView({ behavior: "smooth" })
+  }
+  const status = (at: Place) => (
+    <p role="status" aria-live="polite" className="text-muted-foreground text-sm whitespace-pre-wrap break-words empty:hidden">
+      {message.at === at && (busy ? "Working…" : message.text)}
+    </p>
   )
 
-  return (
-    <div className="space-y-6">
-      {linkError && (
-        <Alert variant="error">
-          <AlertDescription className="text-foreground">{linkError}</AlertDescription>
-        </Alert>
-      )}
-      <Section
-        title="Saved scenarios"
-        description="Open a saved scenario, or start from a bundled synthetic example."
-        action={
-          <div className="flex flex-wrap gap-2">
-            {examples.map(example => (
-              <Button key={example.id} variant="outline" size="sm" disabled={busy || dirty} onClick={() => action(() => openExample(example.id))}>
-                Open {example.label.toLowerCase()}
-              </Button>
-            ))}
-          </div>
-        }
-      >
-        {list.length > 0 ? (
-          <div className="flex flex-col items-start gap-2" aria-label="Saved scenarios">
-            {list.map(row => (
-              <div key={row.id} className="flex max-w-full items-center gap-1">
-                <Button
-                  variant="outline"
-                  className="h-auto min-h-9 min-w-0 shrink justify-start whitespace-normal py-1.5 text-left sm:h-auto sm:min-h-8"
-                  disabled={busy || dirty}
-                  onClick={() => action(() => load(row.id))}
-                >
-                  {row.name} · v{row.revision} · {row.depotLabel ?? "Depot"} · {row.orderCount ?? 0} orders · {new Date(row.createdAt).toLocaleString()}
-                  {row.branchedFrom ? ` · branch of ${row.branchedFrom.slice(0, 8)}` : ""}
-                </Button>
-                <DeleteScenario row={row} disabled={busy || dirty} onRefresh={() => void listScenarios()} onDeleted={() => removed(row)} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-muted-foreground text-sm">No saved scenarios yet. Import orders and inventory below, or open an example.</p>
-        )}
-      </Section>
-      {doc && saved && (
-        <Section
-          title={doc.name}
-          description={
-            <>
-              Version {saved.revision} · {dirty ? "Unsaved changes" : "Saved"}
-              {saved.parentVersionId ? ` · parent ${saved.parentVersionId.slice(0, 8)}` : ""}
-            </>
-          }
-          action={
-            <div className="flex flex-wrap gap-2">
-              {!conflict && (
+  if (!doc || !saved || (!dirty && !wanted)) {
+    const empty = list?.length === 0
+    const openers = examples.map(example => ({ ...example, open: () => action(() => openExample(example.id)) }))
+    return (
+      <>
+        <div className="flex flex-col gap-3">
+          <PageHeader
+            title="Scenarios"
+            description={empty ? "Import your orders and stock to plan a run, or try an example first." : undefined}
+            actions={
+              empty ? (
+                openers.map(example => (
+                  <Button key={example.id} variant="outline" size="sm" disabled={busy} onClick={example.open}>
+                    {example.label}
+                  </Button>
+                ))
+              ) : (
                 <>
-                  <Button disabled={busy || !dirty} onClick={() => action(() => save())}>
-                    Save version
-                  </Button>
-                  <Button variant="outline" disabled={busy} onClick={() => action(() => save(true))}>
-                    Save branch
-                  </Button>
-                  <Button variant="outline" disabled={busy} onClick={() => action(() => load(saved.scenarioId))}>
-                    Discard changes
+                  <Menu>
+                    <MenuTrigger render={<Button variant="outline" size="sm" disabled={busy} />}>Open an example</MenuTrigger>
+                    <MenuPopup align="end">
+                      {openers.map(example => (
+                        <MenuItem key={example.id} onClick={example.open}>
+                          {example.label}
+                        </MenuItem>
+                      ))}
+                    </MenuPopup>
+                  </Menu>
+                  <Button size="sm" variant={importOpen ? "outline" : "default"} aria-expanded={importOpen} onClick={() => setImportOpen(!importOpen)}>
+                    {importOpen ? "Close import" : "Import orders"}
                   </Button>
                 </>
-              )}
-              <Button
-                variant="outline"
-                onClick={() =>
-                  download(`${doc.name}.json`, JSON.stringify({ document: doc, source: saved.source, versionId: saved.id, metadata }, null, 2), "application/json")
-                }
-              >
-                Export JSON
-              </Button>
+              )
+            }
+          />
+          {status("top")}
+        </div>
+        {linkError && (
+          <Alert variant="error">
+            <AlertDescription className="text-foreground">{linkError}</AlertDescription>
+          </Alert>
+        )}
+        {(empty || importOpen) && (
+          <ImportPanel
+            input={input}
+            depotRaw={depotRaw}
+            preview={preview}
+            busy={busy}
+            depotValid={depotValid}
+            importReady={importReady}
+            status={status("import")}
+            onChange={changeInput}
+            onDepotRaw={patch => setDepotRaw(previous => ({ ...previous, ...patch }))}
+            onPreview={() => action(async () => setPreview(await api<CsvImportPreview>("/api/v1/imports/preview", input)), "import")}
+            onSave={() =>
+              action(async () => {
+                const ids = await saveRequest("/api/v1/imports/commit", { ...input, author, metadata })
+                await load(ids.scenarioId, ids.versionId)
+                say("Import saved.")
+              }, "import")
+            }
+            onError={text => say(text, "import")}
+          />
+        )}
+        {!!list?.length && (
+          <ScenarioList list={list} disabled={busy} onOpen={row => action(() => load(row.id))} onRefresh={() => void listScenarios()} onDeleted={removed} />
+        )}
+      </>
+    )
+  }
+
+  const toReview = review ? review.coordinates.zcta + review.coordinates.unresolved : 0
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 items-start gap-2">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="-ml-1.5"
+              aria-label="All scenarios"
+              disabled={busy || dirty}
+              onClick={() => {
+                say("")
+                window.history.pushState(null, "", "/scenarios")
+              }}
+            >
+              <ArrowLeft aria-hidden />
+            </Button>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <PageTitle className="break-words">{doc.name}</PageTitle>
+                {dirty && <Badge variant="warning">Unsaved changes</Badge>}
+              </div>
+              <p className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-sm">
+                Version {saved.revision} · Ships from {doc.depot.label}
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Edit name and depot"
+                  aria-expanded={detailsOpen}
+                  onClick={() => setDetailsOpen(!detailsOpen)}
+                >
+                  <Pencil aria-hidden />
+                </Button>
+              </p>
             </div>
-          }
-        >
-          {conflict && (
-            <Alert variant="error">
-              <AlertDescription className="text-foreground">
-                <p>Another version was saved. Choose how to resolve your edits.</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button disabled={busy} onClick={() => action(() => save(true))}>
-                    Save my edits as a new branch
-                  </Button>
-                  <Button variant="outline" disabled={busy} onClick={() => action(() => load(saved.scenarioId))}>
-                    Discard my edits and reload
-                  </Button>
-                </div>
-              </AlertDescription>
-            </Alert>
+          </div>
+          {!conflict && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Menu>
+                <MenuTrigger render={<Button variant="outline" size="icon-sm" aria-label="More actions" />}>
+                  <Ellipsis aria-hidden />
+                </MenuTrigger>
+                <MenuPopup align="end">
+                  <MenuItem
+                    disabled={blocked}
+                    onClick={() =>
+                      action(async () => {
+                        const found = await preflight()
+                        say(found.some(f => f.action === "block") ? "These problems would stop a run." : found.length ? "Ready to run, with warnings." : "No problems found. Ready to run.")
+                      })
+                    }
+                  >
+                    Check without running
+                  </MenuItem>
+                  <MenuItem
+                    disabled={blocked}
+                    onClick={() =>
+                      action(async () => {
+                        const ks = settings.k ? [settings.k, settings.k + 1] : [1, 2]
+                        const run = await api<{ id: string }>("/api/v1/explorer", {
+                          versionId: saved.id,
+                          base: settings,
+                          settings: { ks, selected_k: ks[0] },
+                        })
+                        router.push(`/explore/${run.id}`)
+                      })
+                    }
+                  >
+                    Explore cluster counts
+                  </MenuItem>
+                  <MenuItem disabled={blocked} onClick={() => setSweeping(!sweeping)}>
+                    {sweeping ? "Close settings comparison" : "Compare settings…"}
+                  </MenuItem>
+                  <MenuSeparator />
+                  {canFind && !review?.geocodable && (
+                    <MenuItem disabled={blocked} onClick={() => setAddressesOpen(!addressesOpen)}>
+                      {addressesOpen ? "Close address lookup" : "Look up addresses again…"}
+                    </MenuItem>
+                  )}
+                  <MenuItem disabled={busy} onClick={() => action(() => save(true))}>
+                    Save as a branch
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() =>
+                      download(`${doc.name}.json`, JSON.stringify({ document: doc, source: saved.source, versionId: saved.id, metadata }, null, 2), "application/json")
+                    }
+                  >
+                    Export JSON
+                  </MenuItem>
+                </MenuPopup>
+              </Menu>
+              {dirty && (
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => action(() => load(saved.scenarioId))}>
+                  Discard
+                </Button>
+              )}
+              <Button variant={dirty ? "outline" : "default"} size="sm" disabled={blocked || !!needs} onClick={() => action(() => reviewAndRun())}>
+                <Play aria-hidden /> Run
+              </Button>
+              {dirty && (
+                <Button size="sm" disabled={busy} onClick={() => action(() => save())}>
+                  <Save aria-hidden /> Save version
+                </Button>
+              )}
+            </div>
           )}
-          <Field label="Scenario name">
-            <Input
+        </header>
+        {!conflict && !busy && (dirty || needs) && (
+          <p className="text-muted-foreground text-sm">{dirty ? "Save your edits to run them." : needs}</p>
+        )}
+        {status("top")}
+        {conflict && (
+          <Alert variant="error">
+            <AlertDescription className="text-foreground">
+              <p>Another version was saved. Choose how to resolve your edits.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={busy} onClick={() => action(() => save(true))}>
+                  Save my edits as a new branch
+                </Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => action(() => load(saved.scenarioId))}>
+                  Discard my edits and reload
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        )}
+        {findings.length > 0 && (
+          <PreflightFindings
+            findings={findings}
+            busy={busy}
+            onEdit={finding => showData(finding.check === "oversize_stop" ? "orders" : "locations")}
+            onExclude={finding =>
+              action(async () => {
+                const candidate = { ...settings, excluded_line_ids: [...new Set([...settings.excluded_line_ids, ...finding.line_ids])] }
+                setSettings(candidate)
+                await reviewAndRun(candidate)
+              })
+            }
+            onWarn={finding => {
+              setSettings(previous => ({ ...previous, preflight: { ...previous.preflight, [finding.check]: "warn" } }))
+              setFindings([])
+              say("Set to warn only. Run again when you’re ready.")
+            }}
+          />
+        )}
+      </div>
+      {sweeping && !blocked && (
+        <SweepBuilder initialK={settings.k ?? 4} limit={25} versionId={saved.id} base={settings} onCreated={id => router.push(`/experiments/${id}`)} />
+      )}
+      {detailsOpen && (
+        <Tile title="Name and depot" bodyClassName="p-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Scenario name">
+              <Input
               value={doc.name}
               onChange={e =>
                 changeDocument(d => {
                   d.name = e.target.value
-                })
+                }, "top")
               }
             />
-          </Field>
-          <div className="space-y-2 rounded-lg border p-3" aria-label="Depot">
-            <h3 className="text-sm font-medium">
-              Depot: {doc.depot.label}{" "}
-              <span className="text-muted-foreground font-mono text-xs">
-                ({doc.depot.lat}, {doc.depot.lon})
-              </span>
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Depot name">
+            </Field>
+            <Field label="Depot name">
                 <EditCell
                   label="Depot name"
                   value={doc.depot.label}
@@ -497,7 +638,7 @@ export function ScenarioWorkbench() {
                     changeDocument(d => {
                       if (!value.trim()) throw new Error("The depot needs a name.")
                       d.depot.label = value.trim()
-                    })
+                    }, "top")
                   }
                 />
               </Field>
@@ -510,7 +651,7 @@ export function ScenarioWorkbench() {
                       const n = Number(value)
                       if (value.trim() === "" || !Number.isFinite(n) || Math.abs(n) > 90) throw new Error("Depot latitude must be between -90 and 90.")
                       d.depot.lat = round6(n)
-                    })
+                    }, "top")
                   }
                 />
               </Field>
@@ -523,58 +664,62 @@ export function ScenarioWorkbench() {
                       const n = Number(value)
                       if (value.trim() === "" || !Number.isFinite(n) || Math.abs(n) > 180) throw new Error("Depot longitude must be between -180 and 180.")
                       d.depot.lon = round6(n)
-                    })
+                    }, "top")
                   }
                 />
               </Field>
-            </div>
-            <p className="text-muted-foreground text-xs">
-              Trucks start here. Editing it saves as a new version.
-            </p>
           </div>
-          {review && <DataReviewPanel review={review} />}
-          {review &&
-            (dirty ? (
-              (capabilities?.census || capabilities?.zcta) &&
-              review.geocodable > 0 && <p className="text-muted-foreground text-sm">Save your edits as a version before resolving addresses.</p>
-            ) : (
-              <GeocodePanel
-                capabilities={capabilities}
-                review={review}
-                job={geocodeJob}
-                busy={busy || conflict}
-                onStart={options => action(() => startGeocode(options))}
-              />
-            ))}
-          <ToggleGroup
-            id="scenario-data"
-            aria-label="Scenario data"
-            variant="outline"
-            size="sm"
-            className="flex-wrap"
-            value={[tab]}
-            onValueChange={next => {
-              if (next[0]) {
-                setTab(next[0])
-                setPage(0)
-              }
-            }}
-          >
-            {["orders", "inventory", "locations"].map(value => (
-              <ToggleGroupItem key={value} value={value}>
-                {value === "orders"
-                  ? "Order lines"
-                  : value === "inventory"
-                    ? "Inventory"
-                    : `Coordinates${review && review.coordinates.zcta + review.coordinates.unresolved ? ` (${review.coordinates.zcta + review.coordinates.unresolved} to review)` : ""}`}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <p className="text-xs text-muted-foreground">Edits apply on Enter or when you leave a field. Save a version before running.</p>
+        </Tile>
+      )}
+      {review && <ReviewStats review={review} />}
+      {review && <ReviewNotes review={review} onShowStops={() => showData("locations")} />}
+      {review && canFind && (review.geocodable > 0 || addressesOpen || geocodeJob) && (
+        <GeocodePanel
+          capabilities={capabilities}
+          review={review}
+          job={geocodeJob}
+          dirty={dirty}
+          busy={busy || conflict}
+          status={status("addresses")}
+          onStart={options => action(() => startGeocode(options), "addresses")}
+        />
+      )}
+      <RunSettingsPanel settings={settings} onChange={patchSettings} moreOpen={moreSettings} onMoreOpen={setMoreSettings} />
+      <div id="scenario-data" className="scroll-mt-20">
+        <Tile
+          title="Data"
+          actions={
+            <ToggleGroup
+              aria-label="Scenario data"
+              variant="outline"
+              size="sm"
+              value={[tab]}
+              onValueChange={next => {
+                if (next[0]) {
+                  setTab(next[0])
+                  setPage(0)
+                }
+              }}
+            >
+              {(
+                [
+                  ["orders", "Orders"],
+                  ["inventory", "Stock"],
+                  ["locations", toReview ? `Stops (${toReview} to review)` : "Stops"],
+                ] as const
+              ).map(([value, label]) => (
+                <ToggleGroupItem key={value} value={value}>
+                  {label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          }
+        >
+          {message.at === "data" && (busy || message.text) && <div className="border-b-[0.5px] px-4 py-2.5">{status("data")}</div>}
           {tab === "locations" ? (
             <CoordinateReview
               doc={doc}
-              canFind={!!capabilities?.census || !!capabilities?.zcta}
+              canFind={canFind}
               busy={busy}
               undoLabel={undo.length ? undo[undo.length - 1].label : null}
               onPlace={(id, lat, lon) =>
@@ -586,138 +731,15 @@ export function ScenarioWorkbench() {
                   correct(loc, { ...next, coordinate_source: next.lat !== null && next.lon !== null ? "manual" : "unresolved", geocode: null })
                 })
               }
-              onFind={(id, address) => action(() => findAddress(id, address))}
+              onFind={(id, address) => action(() => findAddress(id, address), "data")}
               onUndo={undoEdit}
-              onError={setMessage}
+              onError={text => say(text, "data")}
             />
           ) : (
             <DataTables doc={doc} tab={tab} page={page} setPage={setPage} changeDocument={changeDocument} />
           )}
-          <RunSettingsPanel settings={settings} setSettings={setSettings} updateSetting={updateSetting} />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={
-                busy || dirty || conflict || (settings.objective === "cost" && (settings.cost_per_truck_cents === null || settings.cost_per_mile_cents === null))
-              }
-              onClick={() => action(() => reviewAndRun())}
-            >
-              Review and run saved version
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy || dirty || conflict}
-              onClick={() =>
-                action(async () => {
-                  await preflight()
-                  setMessage("Preflight review updated.")
-                })
-              }
-            >
-              Review checks
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy || dirty || conflict}
-              onClick={() =>
-                action(async () => {
-                  const ks = settings.k ? [settings.k, settings.k + 1] : [1, 2]
-                  const run = await api<{ id: string }>("/api/v1/explorer", {
-                    versionId: saved.id,
-                    base: settings,
-                    settings: { ks, selected_k: ks[0] },
-                  })
-                  router.push(`/explore/${run.id}`)
-                })
-              }
-            >
-              Explore k
-            </Button>
-            <Button variant="outline" disabled={busy || dirty || conflict} onClick={() => setSweeping(!sweeping)}>
-              {sweeping ? "Hide sweep" : "Sweep…"}
-            </Button>
-          </div>
-          {sweeping && (
-            <SweepBuilder initialK={settings.k ?? 4} limit={25} versionId={saved.id} base={settings} onCreated={id => router.push(`/experiments/${id}`)} />
-          )}
-          {findings.length > 0 && (
-            <div className="space-y-3" aria-label="Preflight findings">
-              <h3 className="font-medium">Preflight review</h3>
-              {findings.map((finding, index) => (
-                <Alert role="group" variant={finding.action === "block" ? "error" : "warning"} key={`${finding.check}-${index}`}>
-                  <AlertTitle>
-                    {finding.check.replaceAll("_", " ")} · {finding.action === "block" ? "Blocks run" : "Warning"}
-                  </AlertTitle>
-                  <AlertDescription>
-                    <p>{finding.message}</p>
-                    <p className="break-all text-xs">
-                      {finding.line_ids.length} affected lines
-                      {finding.line_ids.length ? `: ${finding.line_ids.slice(0, 30).join(", ")}${finding.line_ids.length > 30 ? "…" : ""}` : ""}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setTab(finding.check === "oversize_stop" ? "orders" : "locations")
-                          setPage(0)
-                          document.getElementById("scenario-data")?.scrollIntoView({ behavior: "smooth" })
-                        }}
-                      >
-                        Edit data
-                      </Button>
-                      {finding.action === "block" && finding.line_ids.length > 0 && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() =>
-                            action(async () => {
-                              const candidate = { ...settings, excluded_line_ids: [...new Set([...settings.excluded_line_ids, ...finding.line_ids])] }
-                              setSettings(candidate)
-                              await reviewAndRun(candidate)
-                            })
-                          }
-                        >
-                          Exclude these lines and run
-                        </Button>
-                      )}
-                      {finding.action === "block" && finding.check !== "far_via_stop" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setSettings(previous => ({ ...previous, preflight: { ...previous.preflight, [finding.check]: "warn" } }))
-                            setFindings([])
-                            setMessage("Policy changed to warn. Review checks again before running.")
-                          }}
-                        >
-                          Warn only
-                        </Button>
-                      )}
-                    </div>
-                  </AlertDescription>
-                </Alert>
-              ))}
-            </div>
-          )}
-        </Section>
-      )}
-      {doc && saved ? (
-        <Collapsible open={importOpen} onOpenChange={setImportOpen}>
-          <CollapsibleTrigger className="group flex cursor-pointer items-center gap-1.5 rounded-md font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            Import another scenario
-            <ChevronDownIcon className="size-4 transition-transform group-data-[panel-open]:rotate-180" aria-hidden />
-          </CollapsibleTrigger>
-          <CollapsiblePanel>
-            <div className="pt-4">{importPanel}</div>
-          </CollapsiblePanel>
-        </Collapsible>
-      ) : (
-        importPanel
-      )}
-      <p role="status" aria-live="polite" className="whitespace-pre-wrap break-words text-sm text-muted-foreground empty:hidden">
-        {busy ? "Working…" : message}
-      </p>
-    </div>
+        </Tile>
+      </div>
+    </>
   )
 }

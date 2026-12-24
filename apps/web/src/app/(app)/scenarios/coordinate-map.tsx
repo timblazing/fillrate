@@ -101,8 +101,8 @@ export default function CoordinateMap({
         </MapMarker>
         <MapControls />
       </Map>
-      <span className="bg-background/85 text-muted-foreground absolute bottom-2 left-2 rounded-md px-2 py-1 text-[11px] backdrop-blur">
-        {placing && current ? `Click the map to place ${current.label}.` : "Amber rings: ZIP-approximate. Blue: placed by hand. Select a stop to drag it."}
+      <span className="bg-background/85 text-muted-foreground absolute top-2 left-2 mr-2 rounded-md px-2 py-1 text-[11px] backdrop-blur">
+        {placing && current ? `Click the map to place ${current.label}.` : "Amber rings are placed by ZIP code, blue by hand. Select a stop to drag it."}
       </span>
     </div>
   )
