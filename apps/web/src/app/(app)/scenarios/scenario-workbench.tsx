@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { hiddenSetting, runDefaults as defaults, type ScenarioRunSettings } from "@/lib/run-defaults"
+import { plural } from "@/lib/units"
 import { SweepBuilder } from "../experiments/sweep-builder"
 import { USE_K_KEY } from "../explore/explorer-view"
 import { DataTables } from "./data-tables"
@@ -120,7 +121,7 @@ export function ScenarioWorkbench() {
         const next = await api<GeocodeJob>(`/api/v1/geocode/jobs/${geocodeJob.id}`)
         setGeocodeJob(next)
         if (next.status === "succeeded" && next.resultScenarioId && next.resultVersionId) {
-          await load(next.resultScenarioId, next.resultVersionId, true)
+          await load(next.resultScenarioId, next.resultVersionId, { job: true, view: true })
           say(next.branched ? "Saved as a branch, because the scenario changed meanwhile." : "Saved as a new version.", "addresses")
         }
       } catch (e) {
@@ -141,7 +142,7 @@ export function ScenarioWorkbench() {
         localStorage.removeItem(USE_K_KEY)
         const { k, seed } = JSON.parse(picked) as { k: number; seed: number }
         setSettings(previous => ({ ...previous, cluster_strategy: "kmeans", k, kmeans_seed: seed }))
-        say(`Set to ${k} clusters (seed ${seed}) from the k explorer. Open the scenario and run it.`)
+        say(`Set to ${plural(k, "cluster")} (seed ${seed}) from the k explorer. Open the scenario and run it.`)
       }
       setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone)
       const now = new Date()
@@ -220,7 +221,8 @@ export function ScenarioWorkbench() {
     setSettings({ ...defaults, ...exampleSettings })
     say("Example saved as a new scenario.")
   }
-  async function load(id: string, version?: string, keepJob = false) {
+  /** `keep.job` leaves the address lookup showing; `keep.view` is for a new copy of the open scenario (a save or branch). */
+  async function load(id: string, version?: string, keep: { job?: boolean; view?: boolean } = {}) {
     void listScenarios()
     const row = await api<Saved>(`/api/v1/scenarios/${id}${version ? `?version=${version}` : ""}`)
     setLinkError("")
@@ -230,7 +232,7 @@ export function ScenarioWorkbench() {
       if (current.get("scenario") !== id) window.history.pushState(null, "", url)
       else if (current.get("version") !== row.id) window.history.replaceState(null, "", url)
     }
-    if (saved?.scenarioId !== id) {
+    if (saved?.scenarioId !== id && !keep.view) {
       setSweeping(false)
       setDetailsOpen(false)
       setAddressesOpen(false)
@@ -246,7 +248,7 @@ export function ScenarioWorkbench() {
     setFindings([])
     setUndo([])
     setImportOpen(false)
-    if (!keepJob) setGeocodeJob(null)
+    if (!keep.job) setGeocodeJob(null)
   }
   /** After a delete: close the open scenario if it, or the scenario it branched from, is gone. */
   function removed(row: Listed) {
@@ -343,7 +345,7 @@ export function ScenarioWorkbench() {
       expectedVersionId: saved.id,
       branch,
     })
-    await load(ids.scenarioId, ids.versionId)
+    await load(ids.scenarioId, ids.versionId, { view: true })
     say(branch ? "Branch saved." : "Version saved.")
   }
   const patchSettings = (patch: Partial<ScenarioRunSettings>) => {
@@ -491,7 +493,7 @@ export function ScenarioWorkbench() {
                 {dirty && <Badge variant="warning">Unsaved changes</Badge>}
               </div>
               <p className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-sm">
-                Version {saved.revision} · Ships from {doc.depot.label}
+                {dirty ? `Editing version ${saved.revision}` : `Saved · version ${saved.revision}`} · Ships from {doc.depot.label}
                 <Button
                   variant="ghost"
                   size="icon-xs"
@@ -504,76 +506,78 @@ export function ScenarioWorkbench() {
               </p>
             </div>
           </div>
-          {!conflict && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Menu>
-                <MenuTrigger render={<Button variant="outline" size="icon-sm" aria-label="More actions" />}>
-                  <Ellipsis aria-hidden />
-                </MenuTrigger>
-                <MenuPopup align="end">
-                  <MenuItem
-                    disabled={blocked}
-                    onClick={() =>
-                      action(async () => {
-                        const found = await preflight()
-                        say(found.some(f => f.action === "block") ? "These problems would stop a run." : found.length ? "Ready to run, with warnings." : "No problems found. Ready to run.")
+          <div className="flex flex-wrap items-center gap-2">
+            <Menu>
+              <MenuTrigger render={<Button variant="outline" size="icon-sm" aria-label="More actions" />}>
+                <Ellipsis aria-hidden />
+              </MenuTrigger>
+              <MenuPopup align="end">
+                <MenuItem
+                  disabled={blocked}
+                  onClick={() =>
+                    action(async () => {
+                      const found = await preflight()
+                      say(found.some(f => f.action === "block") ? "These problems would stop a run." : found.length ? "Ready to run, with warnings." : "No problems found. Ready to run.")
+                    })
+                  }
+                >
+                  Check without running
+                </MenuItem>
+                <MenuItem
+                  disabled={blocked}
+                  onClick={() =>
+                    action(async () => {
+                      const ks = settings.k ? [settings.k, settings.k + 1] : [1, 2]
+                      const run = await api<{ id: string }>("/api/v1/explorer", {
+                        versionId: saved.id,
+                        base: settings,
+                        settings: { ks, selected_k: ks[0] },
                       })
-                    }
-                  >
-                    Check without running
+                      router.push(`/explore/${run.id}`)
+                    })
+                  }
+                >
+                  Explore cluster counts
+                </MenuItem>
+                <MenuItem disabled={blocked} onClick={() => setSweeping(!sweeping)}>
+                  {sweeping ? "Close settings comparison" : "Compare settings…"}
+                </MenuItem>
+                <MenuSeparator />
+                {canFind && !review?.geocodable && (
+                  <MenuItem disabled={blocked} onClick={() => setAddressesOpen(!addressesOpen)}>
+                    {addressesOpen ? "Close address lookup" : "Look up addresses again…"}
                   </MenuItem>
-                  <MenuItem
-                    disabled={blocked}
-                    onClick={() =>
-                      action(async () => {
-                        const ks = settings.k ? [settings.k, settings.k + 1] : [1, 2]
-                        const run = await api<{ id: string }>("/api/v1/explorer", {
-                          versionId: saved.id,
-                          base: settings,
-                          settings: { ks, selected_k: ks[0] },
-                        })
-                        router.push(`/explore/${run.id}`)
-                      })
-                    }
-                  >
-                    Explore cluster counts
-                  </MenuItem>
-                  <MenuItem disabled={blocked} onClick={() => setSweeping(!sweeping)}>
-                    {sweeping ? "Close settings comparison" : "Compare settings…"}
-                  </MenuItem>
-                  <MenuSeparator />
-                  {canFind && !review?.geocodable && (
-                    <MenuItem disabled={blocked} onClick={() => setAddressesOpen(!addressesOpen)}>
-                      {addressesOpen ? "Close address lookup" : "Look up addresses again…"}
-                    </MenuItem>
-                  )}
-                  <MenuItem disabled={busy} onClick={() => action(() => save(true))}>
-                    Save as a branch
-                  </MenuItem>
-                  <MenuItem
-                    onClick={() =>
-                      download(`${doc.name}.json`, JSON.stringify({ document: doc, source: saved.source, versionId: saved.id, metadata }, null, 2), "application/json")
-                    }
-                  >
-                    Export JSON
-                  </MenuItem>
-                </MenuPopup>
-              </Menu>
-              {dirty && (
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => action(() => load(saved.scenarioId))}>
-                  Discard
+                )}
+                <MenuItem disabled={busy} onClick={() => action(() => save(true))}>
+                  Save as a branch
+                </MenuItem>
+                <MenuItem
+                  onClick={() =>
+                    download(`${doc.name}.json`, JSON.stringify({ document: doc, source: saved.source, versionId: saved.id, metadata }, null, 2), "application/json")
+                  }
+                >
+                  Export JSON
+                </MenuItem>
+              </MenuPopup>
+            </Menu>
+            {!conflict && (
+              <>
+                {dirty && (
+                  <Button variant="outline" size="sm" disabled={busy} onClick={() => action(() => load(saved.scenarioId))}>
+                    Discard
+                  </Button>
+                )}
+                <Button variant={dirty ? "outline" : "default"} size="sm" disabled={blocked || !!needs} onClick={() => action(() => reviewAndRun())}>
+                  <Play aria-hidden /> Run
                 </Button>
-              )}
-              <Button variant={dirty ? "outline" : "default"} size="sm" disabled={blocked || !!needs} onClick={() => action(() => reviewAndRun())}>
-                <Play aria-hidden /> Run
-              </Button>
-              {dirty && (
-                <Button size="sm" disabled={busy} onClick={() => action(() => save())}>
-                  <Save aria-hidden /> Save version
-                </Button>
-              )}
-            </div>
-          )}
+                {dirty && (
+                  <Button size="sm" disabled={busy} onClick={() => action(() => save())}>
+                    <Save aria-hidden /> Save version
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
         </header>
         {!conflict && !busy && (dirty || needs) && (
           <p className="text-muted-foreground text-sm">{dirty ? "Save your edits to run them." : needs}</p>
@@ -614,7 +618,7 @@ export function ScenarioWorkbench() {
           />
         )}
       </div>
-      {sweeping && !blocked && (
+      {sweeping && !dirty && !conflict && (
         <SweepBuilder initialK={settings.k ?? 4} limit={25} versionId={saved.id} base={settings} onCreated={id => router.push(`/experiments/${id}`)} />
       )}
       {detailsOpen && (
@@ -622,52 +626,52 @@ export function ScenarioWorkbench() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Scenario name">
               <Input
-              value={doc.name}
-              onChange={e =>
-                changeDocument(d => {
-                  d.name = e.target.value
-                }, "top")
-              }
-            />
+                value={doc.name}
+                onChange={e =>
+                  changeDocument(d => {
+                    d.name = e.target.value
+                  }, "top")
+                }
+              />
             </Field>
             <Field label="Depot name">
-                <EditCell
-                  label="Depot name"
-                  value={doc.depot.label}
-                  onCommit={value =>
-                    changeDocument(d => {
-                      if (!value.trim()) throw new Error("The depot needs a name.")
-                      d.depot.label = value.trim()
-                    }, "top")
-                  }
-                />
-              </Field>
-              <Field label="Latitude">
-                <EditCell
-                  label="Depot latitude (loaded)"
-                  value={doc.depot.lat}
-                  onCommit={value =>
-                    changeDocument(d => {
-                      const n = Number(value)
-                      if (value.trim() === "" || !Number.isFinite(n) || Math.abs(n) > 90) throw new Error("Depot latitude must be between -90 and 90.")
-                      d.depot.lat = round6(n)
-                    }, "top")
-                  }
-                />
-              </Field>
-              <Field label="Longitude">
-                <EditCell
-                  label="Depot longitude (loaded)"
-                  value={doc.depot.lon}
-                  onCommit={value =>
-                    changeDocument(d => {
-                      const n = Number(value)
-                      if (value.trim() === "" || !Number.isFinite(n) || Math.abs(n) > 180) throw new Error("Depot longitude must be between -180 and 180.")
-                      d.depot.lon = round6(n)
-                    }, "top")
-                  }
-                />
-              </Field>
+              <EditCell
+                label="Depot name"
+                value={doc.depot.label}
+                onCommit={value =>
+                  changeDocument(d => {
+                    if (!value.trim()) throw new Error("The depot needs a name.")
+                    d.depot.label = value.trim()
+                  }, "top")
+                }
+              />
+            </Field>
+            <Field label="Latitude">
+              <EditCell
+                label="Depot latitude (loaded)"
+                value={doc.depot.lat}
+                onCommit={value =>
+                  changeDocument(d => {
+                    const n = Number(value)
+                    if (value.trim() === "" || !Number.isFinite(n) || Math.abs(n) > 90) throw new Error("Depot latitude must be between -90 and 90.")
+                    d.depot.lat = round6(n)
+                  }, "top")
+                }
+              />
+            </Field>
+            <Field label="Longitude">
+              <EditCell
+                label="Depot longitude (loaded)"
+                value={doc.depot.lon}
+                onCommit={value =>
+                  changeDocument(d => {
+                    const n = Number(value)
+                    if (value.trim() === "" || !Number.isFinite(n) || Math.abs(n) > 180) throw new Error("Depot longitude must be between -180 and 180.")
+                    d.depot.lon = round6(n)
+                  }, "top")
+                }
+              />
+            </Field>
           </div>
         </Tile>
       )}

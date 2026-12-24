@@ -88,7 +88,10 @@ export function EditCell({ label, value, onCommit }: { label: string; value: str
       aria-label={label}
       className="min-w-24"
       defaultValue={value}
-      onBlur={e => onCommit(e.target.value)}
+      // Leaving a cell untouched is not an edit.
+      onBlur={e => {
+        if (e.target.value !== String(value)) onCommit(e.target.value)
+      }}
       onKeyDown={e => {
         if (e.key === "Enter") e.currentTarget.blur()
       }}
