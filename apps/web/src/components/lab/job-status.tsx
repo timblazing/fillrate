@@ -12,7 +12,7 @@ export type JobState = RunStatus
 const states: Record<JobState, { label: string; icon: typeof Check; className: string }> = {
   queued: { label: "Queued", icon: CircleDashed, className: "text-muted-foreground bg-muted" },
   running: { label: "Running", icon: Loader, className: "text-info-foreground bg-info/12" },
-  succeeded: { label: "Succeeded", icon: Check, className: "text-success-foreground bg-success/10" },
+  succeeded: { label: "Done", icon: Check, className: "text-success-foreground bg-success/10" },
   failed: { label: "Failed", icon: TriangleAlert, className: "text-destructive-foreground bg-destructive/10" },
   cancelled: { label: "Cancelled", icon: Ban, className: "text-muted-foreground bg-muted" },
   interrupted: { label: "Interrupted", icon: Unplug, className: "text-warning-foreground bg-warning/10" },

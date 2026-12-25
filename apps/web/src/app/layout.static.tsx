@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://fillrate.blasingame.dev"),
   title: "Fillrate",
   description:
-    "An open-source planning workbench for allocating limited inventory, grouping delivery stops, and building truckloads with PyVRP.",
+    "An open-source tool for allocating limited stock, grouping delivery stops and building truckloads.",
   openGraph: { siteName: "Fillrate", type: "website" },
   twitter: { card: "summary_large_image" },
 }

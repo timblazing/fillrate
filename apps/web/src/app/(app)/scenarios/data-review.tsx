@@ -101,7 +101,7 @@ export function GeocodePanel({ capabilities, review, job, dirty, busy, status, o
   return (
     <Tile title="Look up addresses" bodyClassName="gap-3 p-4 text-sm">
       <p className="text-muted-foreground">
-        {capabilities.census ? "Sends addresses to the free US Census geocoder" : "Places addresses by ZIP code, because Census lookup is off,"} and saves the result as a new version.
+        {capabilities.census ? "Sends addresses to the free US Census lookup" : "Places addresses by ZIP code, because Census lookup is off,"} and saves the result as a new version.
       </p>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         {capabilities.zcta && (
@@ -128,17 +128,14 @@ export function GeocodePanel({ capabilities, review, job, dirty, busy, status, o
         <p className="text-xs" role="status">
           {formatCount(report.census_exact)} exact, {formatCount(report.census_non_exact)} approximate, {formatCount(report.zcta)} by ZIP code, {formatCount(report.unresolved)} not found
           {report.no_zip || report.zip_without_zcta ? ` (${report.no_zip} without a ZIP, ${report.zip_without_zcta} with a ZIP that has no area)` : ""}
-          {report.kept ? ` · ${report.kept} kept their earlier coordinates` : ""} · {formatCount(report.cached)} reused, {formatCount(report.requested)} sent in{" "}
-          {plural(report.batches, "batch", "batches")}.
+          {report.kept ? ` · ${report.kept} kept their earlier coordinates` : ""}.
         </p>
       )}
       <details className="text-muted-foreground text-xs">
         <summary className="w-fit cursor-pointer">How exact is this?</summary>
         <p className="mt-1.5 max-w-3xl">
-          Address matches are estimated along the street, not at the building. The ZIP fallback uses the middle of the matching Census area; ZIP codes for PO
-          boxes or a single business have none and stay off the map. Stops you placed by hand are always kept.
-          {capabilities.census ? ` Census data ${capabilities.census.benchmark}, up to ${formatCount(capabilities.census.batch_limit)} addresses per batch.` : ""}
-          {capabilities.zcta ? ` ZIP data ${capabilities.zcta.dataset}.` : ""}
+          Address matches are estimated along the street, not at the building. The ZIP fallback uses the middle of the ZIP area, and PO box ZIPs have
+          none. Stops you placed by hand are kept.
         </p>
       </details>
     </Tile>
@@ -201,7 +198,7 @@ export function CoordinateReview({ doc, canFind, busy, undoLabel, onPlace, onAxi
                     <TableCell className="max-sm:col-span-2 max-sm:p-0! sm:max-w-44">
                       <div className="truncate font-medium">{loc.label}</div>
                       {loc.address && loc.address !== loc.label && <div className="text-muted-foreground truncate text-xs">{loc.address}</div>}
-                      {loc.original && <div className="text-muted-foreground text-xs">Was {loc.original.coordinate_source}{loc.original.lat != null ? ` ${loc.original.lat.toFixed(5)}, ${loc.original.lon!.toFixed(5)}` : ""}</div>}
+                      {loc.original && <div className="text-muted-foreground text-xs">Was {sourceNote[loc.original.coordinate_source]}{loc.original.lat != null ? ` ${loc.original.lat.toFixed(5)}, ${loc.original.lon!.toFixed(5)}` : ""}</div>}
                     </TableCell>
                     {(["lat", "lon"] as const).map((a) => (
                       <TableCell key={a} className="max-sm:p-0!" onClick={(e) => e.stopPropagation()}>
@@ -212,7 +209,7 @@ export function CoordinateReview({ doc, canFind, busy, undoLabel, onPlace, onAxi
                       <div className="flex flex-col items-start gap-1">
                         <CoordinateSourceFlag source={loc.coordinate_source} showAll={showAll} />
                         {loc.geocode?.match_type === "non_exact" && <span className="text-muted-foreground text-[11px]">not exact</span>}
-                        {loc.geocode?.zcta && <span className="text-muted-foreground text-[11px]">ZCTA {loc.geocode.zcta}</span>}
+                        {loc.geocode?.zcta && <span className="text-muted-foreground text-[11px]">ZIP {loc.geocode.zcta}</span>}
                       </div>
                     </TableCell>
                     <TableCell className="max-sm:p-0!" onClick={(e) => e.stopPropagation()}>

@@ -6,7 +6,7 @@ import { failureCopy, runSettingsLine } from "@/lib/copy"
 
 import { OWNER } from "./access"
 
-const kList = (settings: Record<string, unknown>) => (Array.isArray(settings.ks) && settings.ks.length ? ` · k ${settings.ks.join(", ")}` : "")
+const kList = (settings: Record<string, unknown>) => (Array.isArray(settings.ks) && settings.ks.length ? ` · ${settings.ks.join(" or ")}` : "")
 
 /** The latest runs on bundled examples and saved scenarios, as the Runs page and `GET /api/v1/runs` show them. */
 export function runList(store: Store) {
@@ -20,7 +20,7 @@ export function runList(store: Store) {
       created_at: createdAt,
       scenario: scenario.name,
       revision: scenario.revision,
-      detail: explorer ? `k explorer${kList(settings)}` : runSettingsLine(settings as unknown as RunSettings),
+      detail: explorer ? `Area counts${kList(settings)}` : runSettingsLine(settings as unknown as RunSettings),
       failure: status === "failed" ? failureCopy(failure ?? "").title : null,
       outcome: outcome && {
         validity: outcome.validity,

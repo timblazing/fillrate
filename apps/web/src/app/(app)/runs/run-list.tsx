@@ -17,10 +17,10 @@ import { formatCount, formatMiles, formatMoney, formatWhen, plural } from "@/lib
 import { cn } from "@/lib/utils"
 
 const columns = [
-  { key: "revenue", label: "Revenue", value: (r: RunRow) => r.outcome?.planned_cents },
+  { key: "revenue", label: "Planned revenue", value: (r: RunRow) => r.outcome?.planned_cents },
   { key: "shipments", label: "Shipments", value: (r: RunRow) => r.outcome?.trucks },
   { key: "fill", label: "Trailer fill", value: (r: RunRow) => r.outcome?.fill },
-  { key: "miles", label: "Miles", value: (r: RunRow) => r.outcome?.distance_m },
+  { key: "miles", label: "Loaded miles", value: (r: RunRow) => r.outcome?.distance_m },
   { key: "ran", label: "Ran", value: (r: RunRow) => r.created_at },
 ] as const
 type Key = (typeof columns)[number]["key"]

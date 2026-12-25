@@ -11,7 +11,7 @@ import { Sidebar, SidebarContent, SidebarGroup, SidebarHeader, SidebarMenu, Side
 const nav: { href: string; title: string; icon: LucideIcon; also?: string }[] = [
   { href: "/scenarios", title: "Scenarios", icon: LayoutGrid },
   { href: "/runs", title: "Runs", icon: Route, also: "/explore" },
-  { href: "/experiments", title: "Experiments", icon: FlaskConical },
+  { href: "/experiments", title: "Comparisons", icon: FlaskConical },
 ]
 
 const under = (pathname: string, href?: string) => !!href && (pathname === href || pathname.startsWith(`${href}/`))

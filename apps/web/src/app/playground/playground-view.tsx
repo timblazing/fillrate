@@ -46,7 +46,7 @@ export function PlaygroundView({ example, sample }: { example: Example; sample: 
         </div>
         <div className="flex flex-col gap-4 p-4">
           <div className="hidden lg:block">
-            <p className="text-sm font-medium">Scarce-stock scenario</p>
+            <p className="text-sm font-medium">Short-stock example</p>
             <p className="text-muted-foreground mt-1 text-xs">Bundled synthetic data</p>
           </div>
           <dl className="hidden grid-cols-2 overflow-hidden rounded-md border lg:grid">
@@ -67,10 +67,10 @@ export function PlaygroundView({ example, sample }: { example: Example; sample: 
           </summary>
           <dl className="space-y-2 text-xs">
             {[
-              ["Trailer capacity", "53 ft"],
-              ["Max leg", "500 mi"],
-              ["Clustering", `k-means / k = ${example.k ?? "auto"}`],
-              ["Objective", "Fewest trucks, then miles"],
+              ["Trailer length", "53 ft"],
+              ["Longest single drive", "500 mi"],
+              ["Areas", `${example.k ?? "Automatic"}`],
+              ["Aim for", "Fewest shipments, then miles"],
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">{label}</dt>
@@ -123,8 +123,8 @@ function PlanSummary({ summary }: { summary: RunSummary }) {
     {[
       ["Planned revenue", formatMoney(summary.totals.planned_cents)],
       ["Shipments", count(summary.trucks.length)],
-      ["Average fill", summary.totals.avg_fill == null ? "—" : formatPercent(summary.totals.avg_fill)],
-      ["Estimated miles", formatMiles(summary.totals.loaded_distance_m / METERS_PER_MILE)],
+      ["Trailer fill", summary.totals.avg_fill == null ? "—" : formatPercent(summary.totals.avg_fill)],
+      ["Loaded miles", formatMiles(summary.totals.loaded_distance_m / METERS_PER_MILE)],
     ].map(([label, value]) => <div key={label} className="flex justify-between gap-3">
       <dt className="text-muted-foreground">{label}</dt><dd className="tabular-nums">{value}</dd>
     </div>)}
@@ -133,8 +133,8 @@ function PlanSummary({ summary }: { summary: RunSummary }) {
   const invalid = summary.validity === "invalid"
   const empty = summary.coverage === "empty"
   return <section aria-label="Plan summary" className="space-y-3 lg:border-t lg:pt-4">
-    <div role="status" title={invalid ? "Some clusters have no validated shipments." : partial ? "Some allocated stock could not be shipped. See Unshipped for the reasons." : empty ? "No allocated stock reached a stop." : "Every allocated piece is on a validated shipment. Shipment count and miles are heuristic estimates, not proven optimal."} className={cn("rounded-md border px-3 py-2 text-xs font-medium", invalid ? "border-destructive-foreground/30 text-destructive-foreground" : partial || empty ? "border-warning-foreground/30 text-warning-foreground" : "border-success-foreground/30 text-success-foreground")}>
-      {invalid ? "Invalid plan" : partial ? "Validated, partial coverage" : empty ? "Nothing to ship" : "Validated, complete"}
+    <div role="status" title={invalid ? "Some areas have no checked shipments." : partial ? "Some allocated stock did not ship." : empty ? "No allocated stock reached a stop." : "Every allocated piece ships. The shipment count and miles are the best found, not proven best."} className={cn("rounded-md border px-3 py-2 text-xs font-medium", invalid ? "border-destructive-foreground/30 text-destructive-foreground" : partial || empty ? "border-warning-foreground/30 text-warning-foreground" : "border-success-foreground/30 text-success-foreground")}>
+      {invalid ? "Invalid plan" : partial ? "Some allocated stock did not ship" : empty ? "Nothing to ship" : "Complete plan"}
       {(invalid || partial) && <p className="mt-1 font-normal">See Unshipped and Details.</p>}
     </div>
     <div className="hidden lg:block">{metrics}</div>
@@ -155,21 +155,21 @@ function SampleInputs({ example }: { example: Example }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{example.depot} / Input inspection</h2>
+        <h2 className="text-sm font-semibold">{example.depot} inputs</h2>
         <span className="text-muted-foreground text-xs">Bundled synthetic data</span>
       </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <section aria-labelledby="stop-distribution" className="bg-background overflow-hidden rounded-md border">
           <div className="flex items-center justify-between border-b px-3 py-2.5">
             <h3 id="stop-distribution" className="text-xs font-semibold">
-              Stop distribution
+              Stops on the map
             </h3>
             <span className="text-muted-foreground font-mono text-xs">{count(example.locations)} stops</span>
           </div>
           <svg
             viewBox="0 0 600 285"
             role="img"
-            aria-label={`${example.locations} delivery locations plotted by longitude and latitude, with the Memphis depot marked by a cross`}
+            aria-label={`${example.locations} stops plotted by longitude and latitude, with the Memphis depot marked by a cross`}
             className="bg-muted/20 w-full"
           >
             {[35, 141, 247, 353, 459, 565].map((v) => (
@@ -199,7 +199,7 @@ function SampleInputs({ example }: { example: Example }) {
           <div className="text-muted-foreground flex flex-wrap items-center gap-4 border-t px-3 py-2 text-[11px]">
             <span className="flex items-center gap-1.5">
               <span className="bg-info size-1.5 rounded-full" />
-              Delivery location
+              Stop
             </span>
             <span>+ Depot</span>
           </div>
@@ -207,7 +207,7 @@ function SampleInputs({ example }: { example: Example }) {
         <section aria-labelledby="stock-coverage" className="bg-background rounded-md border">
           <div className="border-b px-3 py-2.5">
             <h3 id="stock-coverage" className="text-xs font-semibold">
-              Available stock / demand
+              Stock against orders
             </h3>
           </div>
           <div className="divide-y px-3">
@@ -233,7 +233,7 @@ function SampleInputs({ example }: { example: Example }) {
                   />
                 </div>
                 <p className="text-muted-foreground mt-1.5 text-[11px] tabular-nums">
-                  {count(p.available)} available / {count(p.ordered)} ordered pieces
+                  {count(p.available)} in stock / {count(p.ordered)} ordered
                 </p>
               </div>
             ))}
@@ -253,7 +253,7 @@ function SampleInputs({ example }: { example: Example }) {
           <table className="w-full whitespace-nowrap text-left text-xs">
             <thead className="bg-muted/40 text-muted-foreground">
               <tr>
-                {["Order", "Date", "Destination", "Pieces", "Net value"].map((h) => (
+                {["Order", "Date", "Stop", "Pieces", "Value"].map((h) => (
                   <th key={h} scope="col" className="px-3 py-2 font-normal last:text-right">
                     {h}
                   </th>

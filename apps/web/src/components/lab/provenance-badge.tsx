@@ -11,19 +11,19 @@ const coordinateSources: Record<
   CoordinateSource,
   { label: string; icon: typeof Crosshair; hint: string; tone?: "approximate" | "missing" }
 > = {
-  imported: { label: "Imported", icon: FileInput, hint: "Coordinate supplied in the import file" },
+  imported: { label: "Imported", icon: FileInput, hint: "Location given in your file" },
   manual: { label: "Manual", icon: Hand, hint: "Placed or corrected on the map" },
-  census: { label: "Census", icon: Landmark, hint: "Census address match (interpolated, not rooftop)" },
+  census: { label: "Census", icon: Landmark, hint: "Matched by address, estimated along the street" },
   zcta: {
     label: "ZIP approx.",
     icon: MapPinned,
-    hint: "ZIP/ZCTA internal point fallback. Review before running.",
+    hint: "Placed at the middle of its ZIP code. Check before running.",
     tone: "approximate",
   },
   unresolved: {
-    label: "Unresolved",
+    label: "Not on map",
     icon: CircleSlash,
-    hint: "No coordinates. Excluded from allocation until placed on the map.",
+    hint: "Gets no stock until placed on the map.",
     tone: "missing",
   },
 }

@@ -110,7 +110,7 @@ export function StockTable({ rows, onSelectOrder, className }: { rows: StockRow[
                         <dd className="text-right font-mono">{formatCount(r.allocated)}</dd>
                         {!!r.excluded && (
                           <>
-                            <dt className="text-muted-foreground">Excluded before allocation</dt>
+                            <dt className="text-muted-foreground">Left out before allocation</dt>
                             <dd className="text-right font-mono">{formatCount(r.excluded)}</dd>
                           </>
                         )}

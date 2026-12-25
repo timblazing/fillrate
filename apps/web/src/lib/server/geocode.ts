@@ -25,7 +25,7 @@ export function startGeocodeJob(body: { versionId?: unknown; options?: unknown; 
   const ownerId = OWNER;
   const g = geocoder(), store = initializeDatabase();
   const caps = geocodeCapabilities(g.config);
-  if (!caps.census && !caps.zcta) throw new ApiError(503, "geocoding_unavailable", "Geocoding is turned off on this server and no ZIP lookup is installed.");
+  if (!caps.census && !caps.zcta) throw new ApiError(503, "geocoding_unavailable", "Address lookup is turned off and no ZIP lookup is installed.");
   if (typeof body.versionId !== "string") throw new ApiError(400, "invalid_request", "Send the versionId to geocode.", ["versionId"]);
   let job: { id: string; created: boolean };
   try { job = createGeocodeJob(store, { versionId: body.versionId, options: body.options, author: String(body.author ?? ""), metadata: validateMetadata(body.metadata as never), ownerId }); }
@@ -42,7 +42,7 @@ export function startGeocodeJob(body: { versionId?: unknown; options?: unknown; 
 
 export function readGeocodeJob(id: string) {
   const job = geocodeJob(initializeDatabase(), id, OWNER);
-  if (!job) throw new ApiError(404, "job_not_found", "No geocoding job with this ID.");
+  if (!job) throw new ApiError(404, "job_not_found", "No address lookup with this ID.");
   return job;
 }
 
@@ -52,5 +52,5 @@ export async function geocodeAddress(body: { address?: unknown; fallback?: unkno
   if (typeof body.address !== "string") throw new ApiError(400, "invalid_request", "Send an address.", ["address"]);
   const fallback = body.fallback === "off" ? "off" : "zcta";
   try { return await geocodeOneLine(store, g.config, body.address, fallback, ownerId); }
-  catch (error) { throw new ApiError(502, "geocoder_error", error instanceof Error ? error.message : "The geocoder did not answer."); }
+  catch (error) { throw new ApiError(502, "geocoder_error", error instanceof Error ? error.message : "The address lookup did not answer."); }
 }

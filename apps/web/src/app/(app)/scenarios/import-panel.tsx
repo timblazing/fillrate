@@ -140,8 +140,8 @@ function TextSource({
 }
 
 const formatHelp: Record<ImportFormat, string> = {
-  csv: "One row per order line, and one per product in stock. Addresses without coordinates can be looked up after saving.",
-  geojson: "One point per order line, with the CSV column names as its properties. Leave the geometry empty to use an address. Stock is a CSV.",
+  csv: "One row per order line, and one per product in stock.",
+  geojson: "One point per order line, named like the CSV columns, with an empty geometry to use the address. Stock is a CSV.",
   json: "A file saved with Export JSON. It opens exactly as it was.",
 }
 

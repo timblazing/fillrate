@@ -89,7 +89,7 @@ export function ClusterSwatch({
       )}
       style={{ background: routeColor(cluster), color: routeForeground(cluster) }}
     >
-      C{cluster}
+      A{cluster}
     </span>
   )
 }
@@ -121,7 +121,7 @@ export function ClusterLegend({
           key={c}
           type="button"
           aria-pressed={active === c}
-          aria-label={`Cluster ${c}`}
+          aria-label={`Area ${c}`}
           onClick={() => onToggle?.(c)}
           className={cn(
             "flex rounded-md transition-opacity duration-150 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",

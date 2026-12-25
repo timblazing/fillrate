@@ -10,6 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { buildTimeline, cursorAt, formatDriveTime, timingSource, withRoadPaths } from "@/lib/timeline"
+import { shipmentLabel } from "@/lib/copy"
 import { formatFeet } from "@/lib/units"
 
 import { type RoadGeometry, RoadGeometryStatus } from "./road-geometry"
@@ -26,14 +27,14 @@ export function TimelinePanel({ summary, geo, truckId, onSelectTruck }: { summar
   // Fetched road geometry only changes the drawn line and the cursor's path; timing stays the planned leg durations.
   const road = truck && geo.shown.has(truck.id) ? geo.paths[truck.id] : undefined
   const timeline = useMemo(() => (base && road ? withRoadPaths(base, road.legs) : base), [base, road])
-  const roadLabel = road ? "Road path (Valhalla truck)" : null
+  const roadLabel = road ? "Road route" : null
   const source = timingSource(summary.travel, roadLabel)
 
   if (summary.validity === "invalid") {
     return (
       <Alert variant="error">
-        <AlertTitle>No timeline for an invalid run</AlertTitle>
-        <AlertDescription>The validator rejected this plan, so no route is treated as planned. Fix the run and start a new one.</AlertDescription>
+        <AlertTitle>No timeline for an invalid plan</AlertTitle>
+        <AlertDescription>The plan failed its check, so there is no route to show.</AlertDescription>
       </Alert>
     )
   }
@@ -42,7 +43,7 @@ export function TimelinePanel({ summary, geo, truckId, onSelectTruck }: { summar
       <Empty className="rounded-xl border">
         <EmptyHeader>
           <EmptyTitle>No shipments to replay</EmptyTitle>
-          <EmptyDescription>This run planned no trucks, so there is no route timeline.</EmptyDescription>
+          <EmptyDescription>This run planned none.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )
@@ -50,7 +51,7 @@ export function TimelinePanel({ summary, geo, truckId, onSelectTruck }: { summar
 
   const clusterIndex = Math.max(1, summary.clusters.findIndex((c) => c.id === truck.cluster_id) + 1)
   const state = cursorAt(timeline, cursor)
-  const items = trucks.map((t) => ({ value: t.id, label: t.id }))
+  const items = trucks.map((t, i) => ({ value: t.id, label: shipmentLabel(i + 1) }))
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -80,7 +81,7 @@ export function TimelinePanel({ summary, geo, truckId, onSelectTruck }: { summar
               </Select>
             </label>
           ) : (
-            <span className="font-mono text-sm font-medium">{truck.id}</span>
+            <span className="text-sm font-medium">{shipmentLabel(1)}</span>
           )}
           <span className="text-muted-foreground text-xs tabular-nums">
             {timeline.stops.length} {timeline.stops.length === 1 ? "stop" : "stops"} · {formatFeet(truck.load)} loaded
@@ -92,7 +93,7 @@ export function TimelinePanel({ summary, geo, truckId, onSelectTruck }: { summar
           {timeline.located ? (
             <TimelineMap timeline={timeline} cursor={state} routeIndex={clusterIndex} depotLabel={summary.depot.label} />
           ) : (
-            <div className="text-muted-foreground flex h-full items-center justify-center p-4 text-center text-sm">Map unavailable: a stop on this shipment has no coordinates.</div>
+            <div className="text-muted-foreground flex h-full items-center justify-center p-4 text-center text-sm">No map: a stop on this shipment is not on the map.</div>
           )}
         </MapTile>
         <RoadGeometryStatus geo={geo} summary={summary} truckId={truck.id} />

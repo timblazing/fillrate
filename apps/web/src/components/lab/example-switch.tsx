@@ -9,7 +9,7 @@ export function ExampleSwitch({ examples, current, href }: { examples: ExampleOp
   const selected = examples.find((e) => e.id === current) ?? examples[0]
   return (
     <div className="flex flex-col gap-2">
-      <nav aria-label="Bundled scenario" className="flex flex-wrap gap-2">
+      <nav aria-label="Example" className="flex flex-wrap gap-2">
         {examples.map((e) => (
           <Button key={e.id} size="sm" variant={e.id === selected.id ? "secondary" : "outline"} aria-current={e.id === selected.id ? "page" : undefined} render={<Link href={href(e.id)} scroll={false} />}>
             {e.label ?? e.name}
@@ -18,7 +18,7 @@ export function ExampleSwitch({ examples, current, href }: { examples: ExampleOp
       </nav>
       <p className="text-muted-foreground text-xs text-pretty">
         <span className="text-foreground font-medium">{selected.name}</span> · {selected.orders.toLocaleString()} orders, {selected.lines.toLocaleString()} lines,{" "}
-        {selected.locations.toLocaleString()} locations. {selected.blurb}. Synthetic data only.
+        {selected.locations.toLocaleString()} stops. {selected.blurb}. Synthetic data only.
       </p>
     </div>
   )

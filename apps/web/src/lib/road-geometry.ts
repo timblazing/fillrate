@@ -8,8 +8,8 @@ export const VALHALLA_URL = process.env.NEXT_PUBLIC_VALHALLA_URL || "https://val
 /** The public server limits locations per request; longer routes are fetched in overlapping chunks. */
 export const MAX_LOCATIONS = 20
 export const ROAD_CREDIT = "Routing © Valhalla / FOSSGIS, data © OpenStreetMap contributors"
-export const ROAD_COPY = "Road path is a display of Valhalla's route for the same stops. The plan was optimized on estimated distances, so road miles can differ."
-export const SIMULATION_COPY = "Simulation along planned leg durations, proportional to distance along the road line. No live traffic or GPS."
+export const ROAD_COPY = "The road route is for display only. The plan used estimated miles, so they can differ."
+export const SIMULATION_COPY = "No live traffic or GPS."
 
 /** A fetched road path for one shipment: `legs[i]` is the line into stop i (index 0 from the depot). */
 export type RoadPath = { legs: LonLat[][]; miles: number }

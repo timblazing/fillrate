@@ -18,22 +18,22 @@ const questions = [
   {
     question: "What is Fillrate?",
     answer:
-      "An open-source planning workbench for exploring how available inventory can fulfill open orders and how those deliveries can be grouped into truckloads.",
+      "An open-source tool for planning which open orders your stock can fill and how to load them onto trucks.",
   },
   {
     question: "Does it provide live tracking or turn-by-turn directions?",
     answer:
-      "No. Fillrate plans and compares routes; it is not a dispatch, live-tracking, or navigation system.",
+      "No. Fillrate plans and compares loads. It does not dispatch, track or navigate.",
   },
   {
     question: "How are travel distances calculated?",
     answer:
-      "The default is an estimated distance based on straight-line distance and a configurable circuity factor. Fillrate labels estimated travel clearly. Roads never feed the optimizer; opening a shipment draws its road path and road miles from the public Valhalla server, for display only.",
+      "Miles are estimates: straight-line distance plus 20% unless you change it. Opening a shipment shows its road route and road miles from the public Valhalla server (© OpenStreetMap contributors), which do not change the plan.",
   },
   {
     question: "Can I use my own orders and inventory?",
     answer:
-      "Yes. Run Fillrate on your own machine and import orders and stock as CSV, GeoJSON or scenario JSON. Or open the playground to explore a precomputed plan for a bundled synthetic example.",
+      "Yes. Run Fillrate on your own computer and import orders and stock as CSV, GeoJSON or a saved Fillrate file. Or open the playground to explore a finished plan for a made-up example.",
   },
   {
     question: "Where can I see the code?",
@@ -83,13 +83,13 @@ export default function Home() {
             <h2 id="about-title" className="text-foreground text-3xl font-medium tracking-tight sm:text-4xl">About</h2>
             <div className="max-w-2xl">
               <p className="text-foreground text-xl leading-snug font-medium tracking-tight text-pretty sm:text-[1.625rem]">
-                Fillrate brings inventory allocation and vehicle routing into one workbench.{" "}
+                Fillrate allocates stock and builds truckloads in one place.{" "}
                 <span className="text-muted-foreground">
-                  Match limited stock to open orders, group nearby stops into delivery areas, and build truckloads that respect capacity. Then trace every decision through to what shipped and what didn&rsquo;t.
+                  Match limited stock to open orders, group nearby stops into areas and fill trailers. Then see what shipped, what didn&rsquo;t and why.
                 </span>
               </p>
               <p className="text-muted-foreground mt-8 max-w-xl text-sm leading-relaxed">
-                Loads are built with PyVRP on estimated distances (straight-line miles × a circuity factor); road paths are drawn for display only. Fillrate is built for planning and comparison, not dispatching drivers, tracking vehicles, or turn-by-turn directions.
+                Shipments are planned on estimated miles. Fillrate is for planning and comparison, not for dispatching drivers.
               </p>
               <a
                 href={REPO_URL}

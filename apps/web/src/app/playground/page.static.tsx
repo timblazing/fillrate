@@ -12,7 +12,7 @@ import { PlaygroundView } from "./playground-view"
 export const metadata: Metadata = {
   title: "Playground · Fillrate",
   description:
-    "A truckload planning workbench. Explore a precomputed, validated plan for a synthetic scarce-stock scenario.",
+    "Explore a finished, checked truckload plan for a made-up example that is short on stock.",
 }
 
 const REPO_URL = "https://github.com/timblazing/fillrate"

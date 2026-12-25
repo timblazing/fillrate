@@ -68,7 +68,7 @@ type TravelBasisInput = { mode: string } | null | undefined
  */
 export function travelBasis(travel: TravelBasisInput, circuity: number) {
   if (travel && travel.mode !== "estimated") {
-    return { step: "Recorded", unit: "matrix miles", note: "From a travel matrix recorded by an older version, open routes", sentence: "Miles come from a travel matrix recorded by an older version of Fillrate." }
+    return { step: "Recorded", unit: "recorded miles", note: "From a travel table recorded by an older version", sentence: "Miles come from a travel table recorded by an older version of Fillrate." }
   }
-  return { step: `× ${circuity}`, unit: "haversine miles", note: `Estimated: haversine × ${circuity}, open routes`, sentence: `Miles are estimated (haversine × ${circuity}), not road miles.` }
+  return { step: `× ${circuity}`, unit: "straight-line miles", note: `Estimated: straight line × ${circuity}`, sentence: `Miles are estimated (straight line × ${circuity}), not road miles.` }
 }

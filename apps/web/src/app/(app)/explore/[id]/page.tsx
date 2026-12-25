@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic"
 
 export async function generateMetadata({ params }: PageProps<"/explore/[id]">) {
   const scenario = runScenario(initializeDatabase(), (await params).id)
-  return { title: `k explorer${scenario ? ` · ${scenario.name}` : ""} · Fillrate` }
+  return { title: `Area counts${scenario ? ` · ${scenario.name}` : ""} · Fillrate` }
 }
 
 export default async function ExplorePage({ params }: PageProps<"/explore/[id]">) {

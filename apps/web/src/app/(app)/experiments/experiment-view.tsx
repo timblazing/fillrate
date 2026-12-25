@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { toastManager } from "@/components/ui/toast"
-import { BEST_TRADEOFF, BEST_TRADEOFF_HINT } from "@/lib/copy"
+import { BEST_TRADEOFF, BEST_TRADEOFF_HINT, variedLabel } from "@/lib/copy"
 import type { ExperimentDetail } from "@/lib/server/experiments"
 import { formatCount, formatMiles, formatMoney } from "@/lib/units"
 import { cn } from "@/lib/utils"
@@ -42,8 +42,30 @@ function delta(k: MetricKey, value: number, best: number): string | null {
   const body = k === "planned_cents" ? formatMoney(a, { compact: true }) : k === "trucks" ? formatCount(a) : k === "utilization" || k === "min_fill" ? `${(a * 100).toFixed(1)} pts` : formatMiles(a / MI)
   return `${sign}${body}`
 }
-/** Short names for the varied settings; any other setting shows its own name. */
-const AXIS: Record<string, string> = { kmeans_seed: "cluster seed", solver_seed: "solver seed", inventory_percent: "stock %", travel_circuity: "miles ×" }
+/** Column names in words; the stored and exported metric names stay as they are. */
+const METRIC: Record<MetricKey, string> = {
+  planned_cents: "Planned revenue",
+  trucks: "Shipments",
+  utilization: "Trailer fill",
+  min_fill: "Lowest trailer fill",
+  mean_centroid_m: "Avg. miles from area centre",
+  max_diameter_m: "Widest area",
+  loaded_distance_m: "Loaded miles",
+}
+/** Why a run is not ranked, and what differs from the base settings, in words. */
+const reasonText = (reason: string | null) =>
+  reason?.startsWith("Different cohort") ? "Different assumptions" : reason === "No summary" ? "No results" : reason === "Undefined metric" ? "Missing a measure" : reason
+const changedText = (change: string) =>
+  change
+    .replace(/^Inventory (\d+)%$/, "Stock $1%")
+    .replace(/^Travel circuity /, "Road-mile factor ")
+    .replace(/^Cluster circuity /, "Area width factor ")
+    .replace(/^Leg limit /, "Drives up to ")
+    .replace(/^Diameter policy$/, "Area width limit")
+    .replace(/^Trailer capacity$/, "Trailer length")
+    .replace(/^Eligibility$/, "Different checks or lines")
+    .replace(/^Partial lines allowed$/, "Partly filled orders allowed")
+const variedText = (varied: Row["varied"]) => Object.entries(varied).map(([k, v]) => variedLabel(k, v))
 const COLUMNS: MetricKey[] = ["planned_cents", "trucks", "utilization", "min_fill", "mean_centroid_m", "max_diameter_m", "loaded_distance_m"]
 
 export function ExperimentView({ initial, imported }: { initial: ExperimentDetail; imported: boolean }) {
@@ -51,19 +73,19 @@ export function ExperimentView({ initial, imported }: { initial: ExperimentDetai
   const finished = detail.runs.filter((r) => !isActive(r.status)).length
   const top = detail.runs.filter((r) => r.label).sort((a, b) => a.rank! - b.rank! || a.position - b.position)
   const rows = [...detail.runs].sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.position - b.position)
-  const label = (k: MetricKey | "non_dominated") => (k === "non_dominated" ? BEST_TRADEOFF : detail.metrics[k].label)
+  const label = (k: MetricKey | "non_dominated") => (k === "non_dominated" ? BEST_TRADEOFF : METRIC[k])
 
   async function save(comparison: ExperimentDetail["comparison"]) {
     const res = await fetch(`/api/v1/experiments/${detail.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ comparison }) })
     const body = await res.json()
     if (res.ok) setDetail(body)
-    else toastManager.add({ type: "error", title: "Comparison not saved", description: body.error?.message })
+    else toastManager.add({ type: "error", title: "Ranking not saved", description: body.error?.message })
   }
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="ghost" size="icon-sm" render={<Link href={imported ? "/scenarios" : "/experiments"} aria-label="All sweeps" />}>
+        <Button variant="ghost" size="icon-sm" render={<Link href={imported ? "/scenarios" : "/experiments"} aria-label="All comparisons" />}>
           <ArrowLeft />
         </Button>
         <PageTitle>{detail.name}</PageTitle>
@@ -80,7 +102,7 @@ export function ExperimentView({ initial, imported }: { initial: ExperimentDetai
       <Tile label="Ranked options">
         {top.length === 0 ? (
           <EmptyNote>
-            {finished < detail.runs.length ? "Ranking appears as valid, complete runs finish." : "No valid, complete plan in this cohort to rank."}
+            {finished < detail.runs.length ? "Ranking appears as runs finish." : "No complete plan to rank."}
           </EmptyNote>
         ) : (
           <div className="bg-border grid gap-px sm:auto-cols-fr sm:grid-flow-col">
@@ -91,7 +113,7 @@ export function ExperimentView({ initial, imported }: { initial: ExperimentDetai
               <span className="text-muted-foreground text-xs tabular-nums">
                 {formatCount(r.metrics!.trucks!)} shipments · {formatMiles(r.metrics!.loaded_distance_m! / MI)} loaded
               </span>
-              <span className="flex flex-wrap gap-1 font-mono text-[11px]">{Object.entries(r.varied).map(([k, v]) => <Badge key={k} variant="outline" size="sm">{k} {String(v)}</Badge>)}</span>
+              <span className="flex flex-wrap gap-1 text-[11px]">{variedText(r.varied).map((v) => <Badge key={v} variant="outline" size="sm">{v}</Badge>)}</span>
             </Link>
           ))}
           </div>
@@ -109,10 +131,10 @@ export function ExperimentView({ initial, imported }: { initial: ExperimentDetai
               <TableHead>Run</TableHead>
               {COLUMNS.map((k) => (
                 <TableHead key={k} className="text-right" title={`${detail.metrics[k].direction === "max" ? "Higher" : "Lower"} is better`}>
-                  {detail.metrics[k].label}
+                  {METRIC[k]}
                 </TableHead>
               ))}
-              <TableHead className="text-right" title="ceil(load ÷ trailer) overall and summed per cluster">Lower bounds</TableHead>
+              <TableHead className="text-right" title="The fewest trailers the load could fill, with stops kept in their areas">Min. shipments</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -121,13 +143,7 @@ export function ExperimentView({ initial, imported }: { initial: ExperimentDetai
         </Table>
       </Tile>
       <p className="text-muted-foreground max-w-3xl text-xs text-pretty">
-        Small grey figures show each ranked run&apos;s difference from the Best option in the same cohort. Sweeps have no cancel control: a running sweep finishes or fails per run, and each queued or running run can be cancelled from its own page.
-      </p>
-      <p className="text-muted-foreground max-w-3xl text-xs text-pretty">
-        With stock allocation held fixed and every allocated piece shipped, changing k or a seed cannot raise planned revenue; it only changes
-        grouping, shipments, miles or feasibility. Inventory and mileage changes are different assumptions, so those runs form their own cohort.
-        Lower bounds: the first number is ceil(total load ÷ trailer); the second sums that bound per cluster. Their difference is how much
-        partitioning raises the bound, not proof of extra trucks.
+        {finished < detail.runs.length ? "To cancel a run, open it." : "Small grey figures show the difference from the Best option."}
       </p>
     </>
   )
@@ -136,17 +152,17 @@ export function ExperimentView({ initial, imported }: { initial: ExperimentDetai
 function RunRow({ r, best }: { r: Row; best: Row | null }) {
   return (
     <TableRow className={cn(r.non_dominated && "bg-[color-mix(in_oklch,var(--success)_5%,transparent)]")}>
-      <TableCell className="text-xs">{r.label ? <span className="font-medium">{r.label}</span> : r.rank ? `#${r.rank}` : <span className="text-muted-foreground">{r.reason}</span>}</TableCell>
+      <TableCell className="text-xs">{r.label ? <span className="font-medium">{r.label}</span> : r.rank ? `#${r.rank}` : <span className="text-muted-foreground">{reasonText(r.reason)}</span>}</TableCell>
       <TableCell>{r.non_dominated && <span title={BEST_TRADEOFF_HINT} className="inline-flex"><Star className="text-success-foreground size-3.5 fill-current" aria-label={BEST_TRADEOFF} /></span>}</TableCell>
       <TableCell>
         <div className="flex items-center gap-2">
           <JobStatusDot state={asRunStatus(r.status)} />
-          <Link href={`/runs/${r.id}`} className="text-sm underline-offset-4 hover:underline">{Object.entries(r.varied).map(([k, v]) => `${AXIS[k] ?? k} ${v}`).join(" · ") || "Base settings"}</Link>
+          <Link href={`/runs/${r.id}`} className="text-sm underline-offset-4 hover:underline">{variedText(r.varied).join(" · ") || "Base settings"}</Link>
           {r.validity === "invalid" && <Badge variant="error" size="sm">invalid</Badge>}
         </div>
-        {(r.status === "failed" || r.status === "cancelled") && <p className="text-muted-foreground mt-0.5 pl-4 text-[11px]">{r.status === "failed" ? "Failed" : "Cancelled"}: open the run for the cause and Run again.</p>}
-        <div className="mt-0.5 flex flex-wrap gap-1 pl-4 font-mono text-[10px]">
-          {r.changed.map((c) => <span key={c} className="border-warning/60 text-warning-foreground rounded border border-dashed px-1 py-px">{c} · changed assumption</span>)}
+        {(r.status === "failed" || r.status === "cancelled") && <p className="text-muted-foreground mt-0.5 pl-4 text-[11px]">{r.status === "failed" ? "Failed: open the run to see why." : "Cancelled"}</p>}
+        <div className="mt-0.5 flex flex-wrap gap-1 pl-4 text-[10px]">
+          {r.changed.map((c) => <span key={c} title="Differs from the base settings" className="border-warning/60 text-warning-foreground rounded border border-dashed px-1 py-px">{changedText(c)}</span>)}
         </div>
       </TableCell>
       {COLUMNS.map((k) => (
@@ -155,12 +171,12 @@ function RunRow({ r, best }: { r: Row; best: Row | null }) {
           {best && best.id !== r.id && best.metrics?.[k] != null && r.metrics?.[k] != null && <div className="text-muted-foreground text-[10px]">{delta(k, r.metrics[k]!, best.metrics[k]!)}</div>}
         </TableCell>
       ))}
-      <TableCell className="text-right font-mono text-xs tabular-nums">{r.capacity_lower_bound == null ? "–" : `${r.capacity_lower_bound} / ${r.sum_cluster_lower_bounds}`}</TableCell>
+      <TableCell className="text-right font-mono text-xs tabular-nums">{r.sum_cluster_lower_bounds ?? "–"}</TableCell>
     </TableRow>
   )
 }
 
-/** The declared ranking order and Pareto vector, shown beside the ranking and saved with the sweep. */
+/** The ranking order and what Best trade-off compares, shown beside the ranking and saved with the comparison. */
 function Ordering({ detail, onSave, label }: {
   detail: ExperimentDetail
   onSave: (c: ExperimentDetail["comparison"]) => Promise<void>
@@ -194,25 +210,25 @@ function Ordering({ detail, onSave, label }: {
         </select>
       </div>
       <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium">{BEST_TRADEOFF} uses</h2>
+        <h2 className="text-sm font-medium">{BEST_TRADEOFF} compares</h2>
         {keys.map((k) => (
           <label key={k} className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={vector.includes(k)} onChange={(e) => setVector(e.target.checked ? [...vector, k] : vector.filter((x) => x !== k))} />
-            {detail.metrics[k].label} <span className="text-muted-foreground text-xs">({detail.metrics[k].direction === "max" ? "higher" : "lower"} is better)</span>
+            {METRIC[k]} <span className="text-muted-foreground text-xs">({detail.metrics[k].direction === "max" ? "higher" : "lower"} is better)</span>
           </label>
         ))}
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="cohort">Cohort</Label>
+        <Label htmlFor="cohort">Rank runs with</Label>
         <select id="cohort" className="bg-background h-9 rounded-md border px-2 text-sm" value={cohort ?? ""} onChange={(e) => setCohort(e.target.value || null)}>
           {detail.cohorts.length === 0 && <option value="">None yet</option>}
           {detail.cohorts.map((c) => {
             const sample = detail.runs.find((r) => r.signature === c.signature)
-            return <option key={c.signature} value={c.signature}>{sample?.changed.length ? sample.changed.join(", ") : "Base assumptions"} · {c.runs} runs</option>
+            return <option key={c.signature} value={c.signature}>{sample?.changed.length ? sample.changed.map(changedText).join(", ") : "Base settings"} · {c.runs} runs</option>
           })}
         </select>
-        <p className="text-muted-foreground text-xs">Only valid, complete plans with the same demand, stock, eligibility, mileage measure and leg limit are ranked together. Ties at the declared rounding share a rank.</p>
-        <Button size="sm" className="self-start" disabled={!dirty || vector.length === 0} loading={saving} onClick={async () => { setSaving(true); await onSave({ order, vector, cohort }); setSaving(false) }}>Save comparison</Button>
+        <p className="text-muted-foreground text-xs">Only complete plans with the same assumptions are ranked together.</p>
+        <Button size="sm" className="self-start" disabled={!dirty || vector.length === 0} loading={saving} onClick={async () => { setSaving(true); await onSave({ order, vector, cohort }); setSaving(false) }}>Save ranking</Button>
       </div>
     </Tile>
   )

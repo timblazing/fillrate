@@ -50,7 +50,7 @@ export function PreflightFindings({
               </Button>
               {finding.action === "block" && finding.line_ids.length > 0 && (
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => onExclude(finding)}>
-                  Exclude these lines and run
+                  Leave these lines out and run
                 </Button>
               )}
               {finding.action === "block" && finding.check !== "far_via_stop" && (
