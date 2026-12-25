@@ -163,7 +163,10 @@ export function failureCopy(code: string): { title: string; next: string; fixFir
 export function failureMessage(code: string, message?: unknown) {
   if (code === "optimizer_unavailable" || code === "interrupted") return ""
   if (code === "baseline_ineligible") return "The stops don't fit in one go."
-  if (code === "invalid_k" || code === "bad_k") return "That number of areas doesn't work for these stops."
+  if (code === "invalid_k" || code === "bad_k") {
+    const most = /the (\d+) distinct locations/.exec(String(message))?.[1]
+    return most ? `These stops can be split into at most ${plural(Number(most), "area")}.` : "That number of areas doesn't work for these stops."
+  }
   if (code === "too_many_lines" || code === "too_many_visits") return "This scenario is too large to plan in one run. Split it into smaller ones."
   return plainMessage(String(message ?? "The run could not be planned."))
 }

@@ -127,7 +127,7 @@ export function RunView({ initial, scenario, rerun, scenarioHref = null }: { ini
             </p>
             <details className="text-xs">
               <summary className="w-fit cursor-pointer">Technical details</summary>
-              <p className="mt-1 font-mono">code {failureCode}</p>
+              <p className="mt-1 font-mono break-words">code {failureCode}{run.failure?.message ? `: ${run.failure.message}` : ""}</p>
             </details>
           </AlertDescription>
         </Alert>

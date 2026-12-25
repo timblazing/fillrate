@@ -65,7 +65,13 @@ export function ExplorerView({ initial, scenario, imported, example }: { initial
       {run.status === "failed" && (
         <Alert variant="error">
           <AlertTitle>{failureCopy(String(run.failure?.code)).title}</AlertTitle>
-          <AlertDescription>{failureMessage(String(run.failure?.code), run.failure?.message) || failureCopy(String(run.failure?.code)).next}</AlertDescription>
+          <AlertDescription>
+            <p>{failureMessage(String(run.failure?.code), run.failure?.message) || failureCopy(String(run.failure?.code)).next}</p>
+            <details className="text-xs">
+              <summary className="w-fit cursor-pointer">Technical details</summary>
+              <p className="mt-1 font-mono break-words">code {String(run.failure?.code)}{run.failure?.message ? `: ${run.failure.message}` : ""}</p>
+            </details>
+          </AlertDescription>
         </Alert>
       )}
       {run.explorer && <Results summary={run.explorer} imported={imported} example={example} />}
