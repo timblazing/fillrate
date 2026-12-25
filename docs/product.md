@@ -29,7 +29,7 @@ Fillrate is being simplified. Decisions:
 - **Local is the full tool.** Bun from source, single user, no accounts, saved scenarios and runs in SQLite. Real or sensitive data belongs here.
 - **The hosted site is static.** A static export of the landing page and a playground that opens the bundled, precomputed and independently validated sample plan. No server, uploads, solves, accounts or stored data; bring your own data by running locally. One top bar switches between Inputs, Map, Shipments, Timeline, Unshipped, Stock and Details. Validation and compact plan totals live in the scenario sidebar; technical checks live in Details.
 - **Roads are display only.** Inspecting a shipment automatically loads its road path and road miles from the public Valhalla server, with OpenStreetMap credit. The overview uses schematic connections; unavailable routing is explicitly labeled as an estimated fallback. No self-hosted Valhalla, road matrices, coverage limits or persistent geometry caches.
-- **Kept pipeline features:** the core loop above, time windows and service durations, and the k/seed explorer.
+- **Kept pipeline features:** the core loop above, time windows and service durations, and the area-count explorer (k and seeds).
 - **Removed:** Learn lessons, Solver Lab, `/dev` progress pages and the component gallery, hosted auth/quotas/request access, hosted CSV uploads and solves, CP-SAT allocation, mixed fleets, manual plans and warm starts, the durable job/lease/artifact-reuse machinery (replaced by direct solves), and the release-evidence process.
 - The repository documents how to run Fillrate, not any particular deployment.
 
