@@ -804,10 +804,11 @@ function Provenance({ summary }: { summary: RunSummary }) {
   ]
   const a = summary.allocation
   const technical: [string, string][] = [
-    ["Grouping", summary.clustering.strategy === "h3" ? `h3, resolution ${summary.clustering.h3_resolution}` : summary.clustering.strategy === "none" ? "none" : `kmeans, k ${summary.clustering.selected_k}, seed ${s.kmeans_seed}, n_init ${s.kmeans_n_init}, ${summary.clustering.fits} fits, ${summary.clustering.repairs.length} repairs`],
+    ["Grouping", summary.clustering.strategy === "h3" ? `h3, resolution ${summary.clustering.h3_resolution}` : summary.clustering.strategy === "none" ? "none" : `kmeans, k ${s.k ?? summary.clustering.selected_k ?? summary.clustering.effective_cluster_count}, seed ${s.kmeans_seed}, n_init ${s.kmeans_n_init}, ${summary.clustering.fits} fits, ${summary.clustering.repairs.length} repairs`],
     ["Solver", `PyVRP ${summary.versions.pyvrp}, seed ${s.solver_seed}, ${s.solver_max_iterations ? `${s.solver_max_iterations} iterations or ` : ""}${s.solver_time_limit_s} s per cluster`],
     ["Distance", recorded ? "recorded matrix" : `haversine × ${s.travel_circuity}, width haversine × ${s.cluster_circuity}`],
     ["Allocation", `${s.allocation_strategy ?? "order_date_then_value"}, ${s.fulfillment_policy ?? "piece"}${a ? `, ${a.runtime_s.toFixed(2)} s` : ""}`],
+    ["Lower bounds", `${summary.totals.capacity_lower_bound} by trailer capacity, ${summary.totals.sum_cluster_lower_bounds} summed per cluster`],
     ["Versions", Object.entries(summary.versions).map(([k, v]) => `${k} ${v}`).join(" · ")],
   ]
   const list = (items: [string, string][]) => (
