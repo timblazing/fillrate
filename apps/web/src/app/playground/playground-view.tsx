@@ -84,7 +84,7 @@ export function PlaygroundView({ example, sample }: { example: Example; sample: 
       <section aria-label="Planning workspace" className="min-h-[calc(100dvh-3rem)] min-w-0 lg:min-h-0">
         <Tabs value={workspace} onValueChange={(v) => setWorkspace(String(v))} className="gap-0">
           <div className="bg-background flex h-14 min-w-0 items-center border-b px-4">
-            <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="-mx-0.5 overflow-x-auto px-0.5 py-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <TabsList variant="underline" size="sm">
                 <TabsTab value="inputs">Inputs</TabsTab>
                 <TabsTab value="map">Map</TabsTab>
