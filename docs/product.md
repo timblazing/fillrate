@@ -33,4 +33,4 @@ Fillrate is being simplified. Decisions:
 - **Removed:** Learn lessons, Solver Lab, `/dev` progress pages and the component gallery, hosted auth/quotas/request access, hosted CSV uploads and solves, CP-SAT allocation, mixed fleets, manual plans and warm starts, the durable job/lease/artifact-reuse machinery (replaced by direct solves), and the release-evidence process.
 - The repository documents how to run Fillrate, not any particular deployment.
 
-Remaining work is tracked in GitHub Issues and the [Fillrate work project](https://github.com/users/timblazing/projects/2).
+Remaining work is tracked in GitHub Issues.
