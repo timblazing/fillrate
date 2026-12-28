@@ -94,8 +94,9 @@ export function RoadGeometryStatus({ geo, summary, truckId }: { geo: RoadGeometr
 export function RouteLegend({ road, schematic, color }: { road: boolean; schematic: boolean; color?: string }) {
   const stroke = color ?? "currentColor"
   return (
-    <>
-      <ul className="bg-background/90 absolute bottom-6 left-2 flex max-w-[min(32rem,calc(100%-1rem))] flex-col gap-1 rounded-md px-2 py-1 text-[11px] backdrop-blur" aria-label="Route lines" data-testid="route-legend">
+    // One column that stops short of the zoom buttons (right) and sits above the map attribution (bottom).
+    <div className="pointer-events-none absolute right-12 bottom-7 left-2 flex flex-col items-start gap-1">
+      <ul className="bg-background/90 flex flex-col gap-1 rounded-md px-2 py-1 text-[11px] backdrop-blur" aria-label="Route lines" data-testid="route-legend">
         {road && (
           <li className="flex items-center gap-2" data-layer="valhalla_road">
             <svg width="28" height="8" aria-hidden className="shrink-0">
@@ -114,10 +115,10 @@ export function RouteLegend({ road, schematic, color }: { road: boolean; schemat
         )}
       </ul>
       {road && (
-        <p className="bg-background/80 text-muted-foreground absolute right-2 bottom-6 max-w-[min(24rem,50%)] rounded px-1.5 py-0.5 text-right text-[10px] backdrop-blur" data-testid="road-credit">
+        <p className="bg-background/80 text-muted-foreground rounded-md px-2 py-0.5 text-[10px] backdrop-blur" data-testid="road-credit">
           {ROAD_CREDIT}
         </p>
       )}
-    </>
+    </div>
   )
 }
