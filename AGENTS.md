@@ -1,20 +1,15 @@
 # Fillrate: agent instructions
 
-Canonical instructions for Codex and Claude Code (`CLAUDE.md` imports this file). Read [`docs/product.md`](docs/product.md) for what Fillrate does and the current direction.
+Canonical instructions for every agent (`CLAUDE.md` imports this file). Read [`docs/product.md`](docs/product.md) for what Fillrate does and the current direction.
 
 **Keep it simple.** Fillrate is a small tool for a few users. Prefer deleting code over adding it. Add no new services, deployment targets, process documents or evidence records. Don't write progress logs; the PR and its issue are the record.
 
 ## Workflow
-1. Each session works in its own Git worktree and branch from the latest `origin/main`. Check `git status` and `git worktree list` first, and never reuse or reset another session's work.
-   ```sh
-   git fetch origin main
-   git worktree add -b <short-name> ../fillrate-<short-name> origin/main
-   ```
-2. Pick or create a GitHub issue for the work.
-3. Commit in small, clear commits. Push and open one PR to `main` that links the issue, summarizes the change and lists what you verified.
-4. Squash-merge once CI passes (lint, typecheck, tests, `build:static` and the optimizer's tests); run `build` locally too when you change server code. Then clean up: delete the remote branch, fast-forward local `main`, and remove the worktree and local branch. Never delete a branch or worktree with unmerged or uncommitted work.
-5. If the work can't be finished, push the branch and leave a short comment on the issue: what's done, what's blocking, the next step.
-6. Update `README.md` or `docs/product.md` only when user-facing behavior or a product decision changes.
+- Work in the worktree and branch T3 Code made for the thread, from the latest `origin/main`. Never reuse, reset or delete another session's work.
+- PRs, review and merging follow the global `pr` skill. Link the issue if there is one.
+- CI runs lint, typecheck, tests, `build:static` and the optimizer's tests; run `build` locally too when you change server code.
+- If the work can't be finished, push the branch and leave a short comment on the issue: what's done, what's blocking, the next step.
+- Update `README.md` or `docs/product.md` only when user-facing behavior or a product decision changes.
 
 ## Layout
 ```
